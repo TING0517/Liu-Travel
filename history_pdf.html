@@ -19,6 +19,37 @@
             position: relative;
         }
     </style>
+    <script>
+        // PWA 自動更新：註冊時不吃 HTTP 快取、主動檢查新版、
+        // App 從背景喚醒（iPhone 主畫面 App 常見）時也檢查，
+        // 新版接管後自動重載一次（10 秒內不重複，避免無限重載）
+        if ('serviceWorker' in navigator) {
+            let lastUpdateCheck = 0;
+            const checkForUpdate = (reg) => {
+                const now = Date.now();
+                if (!reg || now - lastUpdateCheck < 60000) return;
+                lastUpdateCheck = now;
+                reg.update().catch(() => {});
+            };
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                    .then((reg) => {
+                        checkForUpdate(reg);
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') checkForUpdate(reg);
+                        });
+                        window.addEventListener('focus', () => checkForUpdate(reg));
+                    })
+                    .catch((err) => console.log('SW registration failed!', err));
+            });
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                const last = Number(sessionStorage.getItem('sw-reloaded-at') || 0);
+                if (Date.now() - last < 10000) return;
+                sessionStorage.setItem('sw-reloaded-at', String(Date.now()));
+                window.location.reload();
+            });
+        }
+    </script>
 </head>
 
 <body class="bg-slate-100 no-bounce h-[100dvh] w-screen flex flex-col overflow-hidden">
