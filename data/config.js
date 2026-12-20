@@ -135,9 +135,23 @@ export function getCustomTrips() {
 export function saveCustomTrips(list) {
     localStorage.setItem('customTrips', JSON.stringify(list));
 }
+// 內建旅程可被使用者修改：修改內容以同 id 覆寫存 customTrips / app_trips，
+// 讀取時覆寫欄位優先，其餘（封面、天氣城市、行程/記帳 collection 對應 id）
+// 仍用 config 預設值，不改壞內建資料。
+const TRIP_OVERRIDE_FIELDS = ['name', 'startDate', 'endDate', 'destination', 'currency',
+    'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'updatedAt'];
 export function getAllTrips() {
-    const custom = getCustomTrips().filter(t => t && t.id && !trips.some(x => x.id === t.id));
-    return [...custom, ...trips];
+    const stored = getCustomTrips().filter(t => t && t.id);
+    const overrides = new Map(stored.filter(t => trips.some(x => x.id === t.id)).map(t => [t.id, t]));
+    const custom = stored.filter(t => !trips.some(x => x.id === t.id));
+    const mergedBuiltins = trips.map(base => {
+        const o = overrides.get(base.id);
+        if (!o) return base;
+        const merged = { ...base };
+        TRIP_OVERRIDE_FIELDS.forEach(f => { if (o[f] !== undefined) merged[f] = o[f]; });
+        return merged;
+    });
+    return [...custom, ...mergedBuiltins];
 }
 export function findTrip(id) {
     return getAllTrips().find(t => t.id === id) || trips[0];

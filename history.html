@@ -177,7 +177,7 @@
 
     <!-- Scripts -->
     <script type="module">
-        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme } from './data/config.js';
+        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
         import { getFirestore, collection, doc, setDoc, deleteDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
@@ -230,7 +230,8 @@
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
                                 `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
-                            ${!builtinIds.has(t.id)?`<button onclick="handleEditTrip('${t.id}')" class="bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button><button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
+                            <button type="button" onclick="handleEditTrip('${t.id}')" class="shrink-0 whitespace-nowrap min-h-[48px] bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button>
+                            ${!builtinIds.has(t.id)?`<button type="button" onclick="handleDeleteTrip('${t.id}')" class="shrink-0 whitespace-nowrap min-h-[48px] bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
                         </div>
                     </div>
                 </div>`).join('');
@@ -340,7 +341,18 @@
             let trip;
             if(editingTripId){
                 const existing=getAllTrips().find(t=>t.id===editingTripId)||{};
-                trip={...existing,id:editingTripId,name,startDate,endDate,destination,currency,updatedAt:Date.now()};
+                const isBuiltin=trips.some(t=>t.id===editingTripId);
+                const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],TWD:[1,'multiply']};
+                const currencyChanged=existing.currency!==currency;
+                const fx=currencyChanged?(fxDefaults[currency]||[1,'multiply']):[existing.fxRate||1,existing.fxOperator||'multiply'];
+                const edited={id:editingTripId,name,startDate,endDate,destination,currency,
+                    theme:resolveTheme({name,destination,currency}).id,
+                    country:resolveCountry({name,destination,currency}),
+                    fxRate:fx[0],fxOperator:fx[1],updatedAt:Date.now()};
+                // 目的地改了就清掉舊天氣城市，改依新目的地查座標；沒改則保留原本天氣設定
+                if(destination!==(existing.destination||''))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                // 內建旅程只存覆寫欄位（同 id），config 預設與行程/記帳對應不變；自訂旅程保留其他欄位
+                trip=isBuiltin?edited:{...existing,...edited};
                 const list=getCustomTrips();
                 saveCustomTrips(list.some(t=>t.id===editingTripId)?list.map(t=>t.id===editingTripId?trip:t):[trip,...list]);
             }else{
