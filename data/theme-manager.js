@@ -29,6 +29,22 @@ export function loaderMarkup(theme) {
                 <span class="loader-petal loader-petal-5"></span>
                 <span class="loader-ground"></span>
             </div>`;
+        case 'thai': // 泰國：金色寺廟塔尖＋蓮花＋金粉
+            return `<div class="loader-thai" aria-hidden="true">
+                <span class="loader-temple"></span>
+                <span class="loader-lotus"><span></span><span></span><span></span><span></span><span></span></span>
+                <span class="loader-sparkle loader-sparkle-1"></span>
+                <span class="loader-sparkle loader-sparkle-2"></span>
+                <span class="loader-sparkle loader-sparkle-3"></span>
+            </div>`;
+        case 'vietnam': // 越南：斗笠＋會安彩色燈籠
+            return `<div class="loader-vietnam" aria-hidden="true">
+                <span class="loader-conical-hat"></span>
+                <span class="loader-hoian loader-hoian-1"></span>
+                <span class="loader-hoian loader-hoian-2"></span>
+                <span class="loader-hoian loader-hoian-3"></span>
+                <div class="loader-ripples loader-ripples-vn"><span></span><span></span><span></span></div>
+            </div>`;
         case 'plane': // 中性：飛機沿虛線航線飛＋雲朵
             return `<div class="loader-plane" aria-hidden="true">
                 <span class="loader-route"></span>
@@ -60,7 +76,7 @@ export function applyTheme(tripId) {
     root.style.setProperty('--theme-secondary', theme.secondary);
     root.style.setProperty('--theme-accent', theme.accent);
 
-    document.body.classList.remove('theme-jiangnan', 'theme-coast', 'theme-sakura', 'theme-neutral');
+    document.body.classList.remove('theme-jiangnan', 'theme-coast', 'theme-sakura', 'theme-thai', 'theme-vietnam', 'theme-neutral');
     document.body.classList.add(`theme-${theme.id}`, 'theme-ready');
     document.body.dataset.theme = theme.id;
 
@@ -93,7 +109,7 @@ export function applyTheme(tripId) {
 
     const currencyLabels = document.querySelectorAll('[data-currency-label]');
     currencyLabels.forEach(el => {
-        el.innerText = el.innerText.replace(/CNY|KRW|JPY|THB|TWD/g, trip.currency || 'TWD');
+        el.innerText = el.innerText.replace(/CNY|KRW|JPY|THB|VND|TWD/g, trip.currency || 'TWD');
     });
 
     // 載入動畫跟主題走（全屏 overlay 與卡片內小 loader 都換）

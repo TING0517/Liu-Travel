@@ -29,6 +29,32 @@
         .trip-card:active {
             transform: scale(0.98);
         }
+
+        /* 修改旅程：卡片右上角透明小 icon（點按範圍 44px，好點但不搶眼） */
+        .trip-edit-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 2;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.22);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 15px;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .trip-edit-btn:active {
+            transform: scale(0.92);
+            background: rgba(255, 255, 255, 0.4);
+        }
     </style>
     <script>
         // PWA 自動更新：註冊時不吃 HTTP 快取、主動檢查新版、
@@ -139,7 +165,7 @@
                         <option value="KRW">韓元 KRW</option>
                         <option value="USD">美金 USD</option>
                         <option value="THB">泰銖 THB</option>
-                        <option value="TWD">台幣 TWD</option>
+                        <option value="VND">越盾 VND</option>
                     </select>
                 </label>
                 <label id="trip-set-current-row" class="flex items-center gap-2 font-bold text-slate-600"><input id="trip-set-current" type="checkbox" checked> 新增後設為進行中旅程</label>
@@ -147,6 +173,7 @@
                     <button type="button" onclick="closeTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
                     <button type="submit" id="trip-submit-btn" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-2xl">新增旅程</button>
                 </div>
+                <button type="button" id="trip-delete-btn" onclick="handleDeleteTrip(editingTripId)" class="hidden w-full text-red-500 font-black py-3 rounded-2xl active:scale-95 transition-all"><i class="fas fa-trash mr-1"></i>刪除旅程</button>
             </form>
         </div>
     </div>
@@ -210,6 +237,7 @@
                     <div class="h-52 relative">
                         ${t.coverImg?`<img src="${esc(t.coverImg)}" class="w-full h-full object-cover">`:'<div class="w-full h-full coastal-gradient"></div>'}
                         <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                        <button type="button" onclick="handleEditTrip('${t.id}')" aria-label="修改旅程" class="trip-edit-btn"><i class="fas fa-pen"></i></button>
                         <div class="absolute bottom-6 left-6 text-white">
                             <span class="text-[10px] ${t.id===currentId?'badge-theme-accent':'bg-white/20'} backdrop-blur px-3 py-1 rounded-full font-bold uppercase tracking-widest mb-2 inline-block">
                                 ${t.id===currentId?'進行中 · ':''}${esc(t.startDate.replace(/-/g,'.'))} - ${esc(t.endDate.replace(/-/g,'.'))}
@@ -230,8 +258,6 @@
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
                                 `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
-                            <button type="button" onclick="handleEditTrip('${t.id}')" class="shrink-0 whitespace-nowrap min-h-[48px] bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button>
-                            ${!builtinIds.has(t.id)?`<button type="button" onclick="handleDeleteTrip('${t.id}')" class="shrink-0 whitespace-nowrap min-h-[48px] bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
                         </div>
                     </div>
                 </div>`).join('');
@@ -278,6 +304,7 @@
             }
             const id=deletingTripId;
             window.closeDeleteTripModal();
+            window.closeTripModal();
             addDeletedTripId(id);
             saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
             if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
@@ -287,6 +314,7 @@
         }
 
         let editingTripId=null;
+        Object.defineProperty(window,'editingTripId',{get:()=>editingTripId});
         window.openTripModal=()=>{
             editingTripId=null;
             document.getElementById('trip-form').reset();
@@ -294,6 +322,7 @@
             document.getElementById('trip-submit-btn').innerText='新增旅程';
             document.getElementById('trip-set-current-row').classList.remove('hidden');
             document.getElementById('trip-set-current').checked=true;
+            document.getElementById('trip-delete-btn').classList.add('hidden');
             document.getElementById('trip-modal').classList.remove('hidden');
         };
         window.handleEditTrip=(id)=>{
@@ -304,10 +333,11 @@
             document.getElementById('trip-start').value=t.startDate||'';
             document.getElementById('trip-end').value=t.endDate||'';
             document.getElementById('trip-destination').value=t.destination||'';
-            document.getElementById('trip-currency').value=t.currency||'CNY';
+            const curSel=document.getElementById('trip-currency'); curSel.value=[...curSel.options].some(o=>o.value===t.currency)?t.currency:'CNY';
             document.getElementById('trip-modal-title').innerText='修改旅程';
             document.getElementById('trip-submit-btn').innerText='儲存修改';
             document.getElementById('trip-set-current-row').classList.add('hidden');
+            document.getElementById('trip-delete-btn').classList.toggle('hidden', trips.some(x=>x.id===id));
             document.getElementById('trip-modal').classList.remove('hidden');
         };
         window.closeTripModal=()=>document.getElementById('trip-modal').classList.add('hidden');
@@ -338,11 +368,11 @@
             if(endDate<startDate){alert('結束日期不能早於開始日期');return;}
             const destination=document.getElementById('trip-destination').value.trim();
             const currency=document.getElementById('trip-currency').value;
+            const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],VND:[800,'divide']};
             let trip;
             if(editingTripId){
                 const existing=getAllTrips().find(t=>t.id===editingTripId)||{};
                 const isBuiltin=trips.some(t=>t.id===editingTripId);
-                const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],TWD:[1,'multiply']};
                 const currencyChanged=existing.currency!==currency;
                 const fx=currencyChanged?(fxDefaults[currency]||[1,'multiply']):[existing.fxRate||1,existing.fxOperator||'multiply'];
                 const edited={id:editingTripId,name,startDate,endDate,destination,currency,
@@ -361,7 +391,7 @@
                 const th=resolveTheme({name,destination,currency});
                 trip={id,name,startDate,endDate,destination,currency,coverImg:'',
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
-                    fxRate:1,fxOperator:'multiply',icon:th.icon,flights:[],updatedAt:Date.now()};
+                    fxRate:(fxDefaults[currency]||[1,'multiply'])[0],fxOperator:(fxDefaults[currency]||[1,'multiply'])[1],icon:th.icon,flights:[],updatedAt:Date.now()};
                 saveCustomTrips([trip,...getCustomTrips()]);
                 if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
             }

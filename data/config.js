@@ -168,7 +168,8 @@ export function setCurrentTripId(id) {
 
 // ===== 主題系統：依進行中旅程切換 =====
 // jiangnan=江南春節（青綠朱紅、燈籠梅花水波）；coast=海岸藍海浪；
-// sakura=櫻花粉/靛藍日式；neutral=中性藍（判斷不出目的地時）
+// sakura=櫻花粉/靛藍日式；thai=泰國金紫孔雀藍；vietnam=越南翠綠朱紅會安燈籠；
+// neutral=中性藍（判斷不出目的地時）
 export const THEMES = {
     jiangnan: {
         id: 'jiangnan', label: '江南春節風',
@@ -191,6 +192,20 @@ export const THEMES = {
         loadingSub: '櫻花飄落中，馬上出發',
         weatherLoadingText: '正在看櫻花樹下的天空…'
     },
+    thai: {
+        id: 'thai', label: '泰國金紫寺廟風',
+        primary: '#5B2A86', deep: '#2E1065', secondary: '#F5D67B', accent: '#C99700',
+        icon: 'fa-gopuram', loader: 'thai',
+        loadingSub: '蓮花綻放中，馬上出發',
+        weatherLoadingText: '正在看泰國的天空…'
+    },
+    vietnam: {
+        id: 'vietnam', label: '越南翠綠會安燈籠風',
+        primary: '#15803D', deep: '#14532D', secondary: '#FDE68A', accent: '#DA251D',
+        icon: 'fa-umbrella', loader: 'vietnam',
+        loadingSub: '會安燈籠亮起中，馬上出發',
+        weatherLoadingText: '正在看越南的天空…'
+    },
     neutral: {
         id: 'neutral', label: '中性藍旅行風',
         primary: '#2563EB', deep: '#1E3A5F', secondary: '#BFDBFE', accent: '#F59E0B',
@@ -202,6 +217,8 @@ export const THEMES = {
 
 const CHINA_KEYWORDS = ['中國', '杭州', '烏鎮', '蘇州', '上海', '北京', '廣州', '深圳', '成都', '重慶', '西安', '南京', '廈門', '青島', '大連', '哈爾濱', '昆明', '桂林', '張家界', '黃山', '西湖', '江南'];
 const KOREA_KEYWORDS = ['韓國', '釜山', '首爾', '濟州', '大邱', '仁川', '慶州', '鎮海', '江陵', '水原', '全州'];
+const THAILAND_KEYWORDS = ['泰國', '曼谷', '清邁', '普吉', '芭達雅', '華欣', '蘇梅', '甲米', '大城', '清萊', '拜縣', '象島'];
+const VIETNAM_KEYWORDS = ['越南', '河內', '胡志明', '峴港', '會安', '下龍灣', '芽莊', '富國島', '順化', '大叻', '沙壩', '寧平', '美奈'];
 const JAPAN_KEYWORDS = ['日本', '東京', '大阪', '京都', '名古屋', '北海道', '沖繩', '福岡', '神戶', '奈良', '橫濱', '札幌', '仙台', '廣島', '九州', '關西', '關東'];
 
 // 依旅程判斷國家：country 欄位優先，其次幣別，再看名稱/目的地關鍵字
@@ -212,10 +229,14 @@ export function resolveCountry(trip) {
     if (CHINA_KEYWORDS.some(k => text.includes(k))) return 'china';
     if (KOREA_KEYWORDS.some(k => text.includes(k))) return 'korea';
     if (JAPAN_KEYWORDS.some(k => text.includes(k))) return 'japan';
+    if (THAILAND_KEYWORDS.some(k => text.includes(k))) return 'thailand';
+    if (VIETNAM_KEYWORDS.some(k => text.includes(k))) return 'vietnam';
     const cur = trip.currency || trip.mainCurrency;
     if (cur === 'CNY') return 'china';
     if (cur === 'KRW') return 'korea';
     if (cur === 'JPY') return 'japan';
+    if (cur === 'THB') return 'thailand';
+    if (cur === 'VND') return 'vietnam';
     return '';
 }
 
@@ -226,11 +247,13 @@ export function resolveTheme(trip) {
     if (country === 'china') return THEMES.jiangnan;
     if (country === 'korea') return THEMES.coast;
     if (country === 'japan') return THEMES.sakura;
+    if (country === 'thailand') return THEMES.thai;
+    if (country === 'vietnam') return THEMES.vietnam;
     return THEMES.neutral;
 }
 
 // 地圖/美食連結：中國用高德＋大眾點評、韓國用 Naver Map＋Naver 搜尋、
-// 日本與其他國家用 Google Maps＋Google 食記搜尋
+// 日本、泰國、越南與其他國家用 Google Maps＋Google 食記搜尋
 export function getMapLinks(trip) {
     const country = resolveCountry(trip);
     if (country === 'korea') {
