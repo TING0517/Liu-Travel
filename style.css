@@ -12,7 +12,7 @@
 }
 
 body {
-    font-family: 'Noto Sans TC', 'Quicksand', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
     background: linear-gradient(270deg, #f0faff, #e0f2fe, #bae6fd);
     background-size: 400% 400%;
     animation: gradientBG 15s ease infinite;

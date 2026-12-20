@@ -1,79 +1,94 @@
 // --- WEATHER LOGIC ---
-async function fetchWeather() {
-    const cities = [
-        { name: 'Busan', displayName: '釜山', id: 'weather-busan', lat: 35.1796, lng: 129.0756 },
-        { name: 'Daegu', displayName: '大邱', id: 'weather-daegu', lat: 35.8714, lng: 128.6014 }
-    ];
+// 杭州西湖 / 烏鎮 / 蘇州市 / 上海市，Open-Meteo，Asia/Shanghai
+const CITIES = [
+    { name: '杭州西湖', lat: 30.2431, lng: 120.1505 },
+    { name: '烏鎮', lat: 30.745, lng: 120.491 },
+    { name: '蘇州市', lat: 31.2989, lng: 120.5853 },
+    { name: '上海市', lat: 31.2304, lng: 121.4737 }
+];
 
-    for (const city of cities) {
+async function fetchWeather() {
+    const container = document.getElementById('weather-container');
+    if (!container) return;
+    const results = await Promise.all(CITIES.map(async (city) => {
         try {
-            const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lng}&current_weather=true&daily=precipitation_probability_max&hourly=temperature_2m,precipitation_probability,weathercode&timezone=auto&forecast_days=3`;
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lng}`
+                + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code`
+                + `&hourly=temperature_2m,precipitation_probability,weather_code`
+                + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+                + `&timezone=Asia%2FShanghai&forecast_days=8`;
             const res = await fetch(url);
-            const data = await res.json();
-            renderWeatherUI(city.id, data);
+            if (!res.ok) throw new Error(res.status);
+            return { city, data: await res.json() };
         } catch (e) {
             console.error(`Weather for ${city.name} failed`, e);
+            return { city, data: null };
         }
-    }
+    }));
+    container.innerHTML = results.map(({ city, data }) => renderCity(city, data)).join('');
 }
 
-function renderWeatherUI(containerId, data) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-
-    const current = data.current_weather;
-    const daily = data.daily;
-    const hourly = data.hourly;
-    const temp = Math.round(current.temperature);
-    const weatherDesc = getWmoWeatherDesc(current.weathercode);
-    const rainChance = daily.precipitation_probability_max[0] || 0;
-    const obsTime = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
-
-    let html = `
-        <div class="mb-8">
-            <div class="flex items-center justify-between mb-4 text-white gap-8">
-                <span class="text-6xl font-black tracking-tighter shrink-0">${temp}<sup class="text-3xl ml-1">° C</sup></span>
-                <div class="text-right min-w-0">
-                     <span class="block text-xl font-bold mb-1">${weatherDesc}</span>
-                     <span class="block text-sm font-medium opacity-90">今日降雨機率 ${rainChance}%</span>
-                </div>
-            </div>
-            <div class="text-[12px] text-white/60 mb-2 font-medium">觀測時間：今天 ${obsTime}</div>
-        </div>
-        <div class="pt-6 border-t border-white/20">
-            <div class="flex items-center justify-between mb-4">
-                <span class="text-xs font-black text-white/50 uppercase tracking-[0.2em]">未來預報</span>
-                <span class="text-[10px] text-white/40"><i class="fas fa-arrows-left-right mr-1"></i> 左右滑動</span>
-            </div>
-            <div class="flex overflow-x-auto gap-4 pb-4 hide-scrollbar -mx-2 px-2 w-full">
-    `;
-
-    const now = new Date();
-    for (let i = 0; i < hourly.time.length; i++) {
-        const timeObj = new Date(hourly.time[i]);
-        if (timeObj < new Date(now.getTime() - 60 * 60 * 1000)) continue;
-
-        const hour = timeObj.getHours();
-        const displayTime = hour === 0 ? `<span class="text-sky-300">${timeObj.getMonth() + 1}/${timeObj.getDate()}</span>` : `${hour}:00`;
-
-        html += `
-            <div class="flex-shrink-0 flex flex-col items-center bg-white/10 backdrop-blur-md rounded-2xl py-4 px-3 min-w-[70px] border border-white/5">
-                <span class="text-[11px] font-bold text-white/70 mb-2">${displayTime}</span>
-                <i class="fas ${getWeatherIcon(hourly.weathercode[i])} text-lg text-white mb-2"></i>
-                <span class="text-base font-black text-white mb-1">${Math.round(hourly.temperature_2m[i])}°</span>
-                <div class="flex items-center gap-0.5 text-[10px] text-sky-200 font-bold">
-                    <i class="fas fa-droplet scale-75"></i> ${hourly.precipitation_probability[i]}%
-                </div>
-            </div>
-        `;
+function renderCity(city, data) {
+    if (!data || !data.current) {
+        return `<section class="coastal-gradient text-white rounded-[2.5rem] p-6 shadow-xl">
+            <h2 class="text-2xl font-black mb-2">${city.name}</h2>
+            <p class="text-sky-100 font-medium">天氣資料暫時抓不到，請檢查網路後重新整理。</p>
+        </section>`;
     }
+    const cur = data.current;
+    const hourly = data.hourly;
+    const daily = data.daily;
+    const now = new Date();
+    let hourlyHtml = '';
+    let shown = 0;
+    for (let i = 0; i < hourly.time.length && shown < 24; i++) {
+        const t = new Date(hourly.time[i]);
+        if (t < new Date(now.getTime() - 60 * 60 * 1000)) continue;
+        shown++;
+        const label = t.getHours() === 0 ? `${t.getMonth() + 1}/${t.getDate()}` : `${t.getHours()}:00`;
+        hourlyHtml += `
+            <div class="flex-shrink-0 flex flex-col items-center bg-white/10 backdrop-blur-md rounded-2xl py-4 px-3 min-w-[70px] border border-white/5">
+                <span class="text-[11px] font-bold text-white/70 mb-2">${label}</span>
+                <i class="fas ${getWeatherIcon(hourly.weather_code[i])} text-lg text-white mb-2"></i>
+                <span class="text-base font-black text-white mb-1">${Math.round(hourly.temperature_2m[i])}°</span>
+                <span class="text-[10px] text-sky-200 font-bold"><i class="fas fa-droplet"></i> ${hourly.precipitation_probability?.[i] ?? 0}%</span>
+            </div>`;
+    }
+    const dailyHtml = daily.time.map((dateStr, i) => {
+        const d = new Date(dateStr + 'T00:00:00');
+        const weekday = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+        return `
+            <div class="flex items-center justify-between py-2.5 border-b border-white/10 last:border-0">
+                <span class="font-bold w-24">${i === 0 ? '今天' : `週${weekday}`} ${d.getMonth() + 1}/${d.getDate()}</span>
+                <span class="flex items-center gap-2 text-sky-100"><i class="fas ${getWeatherIcon(daily.weather_code[i])}"></i>${getWmoWeatherDesc(daily.weather_code[i])}</span>
+                <span class="text-sky-200 text-sm font-bold"><i class="fas fa-droplet"></i> ${daily.precipitation_probability_max?.[i] ?? 0}%</span>
+                <span class="font-black">${Math.round(daily.temperature_2m_min[i])}° ~ ${Math.round(daily.temperature_2m_max[i])}°</span>
+            </div>`;
+    }).join('');
 
-    html += `</div></div>`;
-    container.innerHTML = html;
+    return `
+    <section class="coastal-gradient text-white rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden">
+        <div class="flex items-start justify-between gap-4 mb-1">
+            <div>
+                <h2 class="text-2xl font-black">${city.name}</h2>
+                <p class="text-sky-100 font-medium">${getWmoWeatherDesc(cur.weather_code)}</p>
+            </div>
+            <span class="text-6xl font-black tracking-tighter">${Math.round(cur.temperature_2m)}<sup class="text-3xl ml-1">°C</sup></span>
+        </div>
+        <p class="text-sm text-sky-100 font-medium mb-5">體感 ${Math.round(cur.apparent_temperature)}°C · 濕度 ${cur.relative_humidity_2m}% · 今日降雨機率 ${daily.precipitation_probability_max?.[0] ?? 0}%</p>
+        <div class="pt-4 border-t border-white/20">
+            <span class="text-xs font-black text-white/50 uppercase tracking-[0.2em]">未來 24 小時</span>
+            <div class="flex overflow-x-auto gap-3 pb-3 pt-3 hide-scrollbar">${hourlyHtml}</div>
+        </div>
+        <div class="pt-4 border-t border-white/20">
+            <span class="text-xs font-black text-white/50 uppercase tracking-[0.2em]">未來 8 天</span>
+            <div class="pt-2">${dailyHtml}</div>
+        </div>
+    </section>`;
 }
 
 function getWmoWeatherDesc(code) {
-    const mapping = { 0: '晴朗', 1: '晴時多雲', 2: '多雲', 3: '陰天', 45: '霧', 48: '霧', 51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 61: '小雨', 63: '雨', 65: '大雨', 80: '陣雨', 81: '陣雨', 82: '強陣雨', 95: '雷雨' };
+    const mapping = { 0: '晴朗', 1: '晴時多雲', 2: '多雲', 3: '陰天', 45: '霧', 48: '霧凇', 51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '凍毛毛雨', 57: '凍毛毛雨', 61: '小雨', 63: '雨', 65: '大雨', 66: '凍雨', 67: '凍雨', 71: '小雪', 73: '雪', 75: '大雪', 77: '雪粒', 80: '陣雨', 81: '陣雨', 82: '強陣雨', 85: '陣雪', 86: '陣雪', 95: '雷雨', 96: '雷雨夾雹', 99: '雷雨夾雹' };
     return mapping[code] || '未知';
 }
 
@@ -81,11 +96,10 @@ function getWeatherIcon(code) {
     if ([0, 1].includes(code)) return 'fa-sun';
     if ([2, 3].includes(code)) return 'fa-cloud-sun';
     if ([45, 48].includes(code)) return 'fa-smog';
-    if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return 'fa-cloud-showers-heavy';
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'fa-snowflake';
+    if ([95, 96, 99].includes(code)) return 'fa-cloud-bolt';
+    if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'fa-cloud-showers-heavy';
     return 'fa-cloud';
 }
 
-// --- INIT ---
-window.addEventListener('load', () => {
-    if (document.getElementById('weather-busan')) fetchWeather();
-});
+window.addEventListener('load', fetchWeather);

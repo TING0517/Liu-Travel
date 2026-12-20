@@ -1,6 +1,21 @@
 // 這裡是所有行程的註冊表
 export const trips = [
     {
+        id: '2027_china',
+        name: '2027杭州蘇州上海之旅',
+        startDate: '2027-01-30',
+        endDate: '2027-02-07',
+        coverImg: '',
+        primaryColor: '#0E7490',
+        secondaryColor: '#A5F3FC',
+        accentColor: '#F59E0B',
+        currency: 'CNY',
+        fxRate: 4.94,
+        fxOperator: 'multiply',
+        icon: 'fa-landmark',
+        flights: []
+    },
+    {
         id: '2026_busan',
         name: '2026釜山海岸賞櫻之旅',
         startDate: '2026-03-29',
@@ -53,7 +68,8 @@ export const trips = [
 ];
 
 export function getCurrentTripId() {
-    return localStorage.getItem('currentTripId');
+    // 清單第一趟即為目前進行中旅程
+    return trips[0].id;
 }
 
 export function setCurrentTripId(id) {

@@ -1,63 +1,83 @@
 // --- CALCULATOR LOGIC ---
+// 人民幣排最前面、預設選中；即時抓 Frankfurter 匯率，保留手動修改（localStorage）
 
 const currencies = {
-    'KRW': { label: '韓元', op: 'divide', defaultRate: 46, promptInfo: '1 台幣 = ? 韓元 (例如 46)' },
+    'CNY': { label: '人民幣', op: 'multiply', defaultRate: 4.94, promptInfo: '1 人民幣 = ? 台幣 (例如 4.94)' },
     'JPY': { label: '日幣', op: 'multiply', defaultRate: 0.21, promptInfo: '1 日幣 = ? 台幣 (例如 0.21)' },
+    'KRW': { label: '韓元', op: 'divide', defaultRate: 46, promptInfo: '1 台幣 = ? 韓元 (例如 46)' },
     'THB': { label: '泰銖', op: 'multiply', defaultRate: 0.95, promptInfo: '1 泰銖 = ? 台幣 (例如 0.95)' },
-    'USD': { label: '美金', op: 'multiply', defaultRate: 31.5, promptInfo: '1 美金 = ? 台幣 (例如 31.5)' },
-    'VND': { label: '越盾', op: 'divide', defaultRate: 800, promptInfo: '1 台幣 = ? 越盾 (例如 800)' }
+    'VND': { label: '越盾', op: 'divide', defaultRate: 800, promptInfo: '1 台幣 = ? 越盾 (例如 800)' },
+    'USD': { label: '美金', op: 'multiply', defaultRate: 31.5, promptInfo: '1 美金 = ? 台幣 (例如 31.5)' }
 };
 
-let activeCurrency = localStorage.getItem('wallet_active_currency') || 'JPY';
-let rates = JSON.parse(localStorage.getItem('wallet_rates')) || {};
-let swapMode = false; // false: Foreign -> TWD, true: TWD -> Foreign
+let activeCurrency = 'CNY';
+let liveRates = JSON.parse(localStorage.getItem('wallet_live_rates') || '{}');
+let liveDate = localStorage.getItem('wallet_live_date') || '';
+let manualRates = JSON.parse(localStorage.getItem('wallet_manual_rates') || '{}');
+let swapMode = false;
 
-// Migrate legacy & init defaults
-if (!rates['KRW']) {
-    const legacy = localStorage.getItem('fxRate');
-    rates['KRW'] = legacy ? parseFloat(legacy) : currencies['KRW'].defaultRate;
+function currentRate(code) {
+    if (manualRates[code] > 0) return manualRates[code];
+    if (liveRates[code] > 0) return liveRates[code];
+    return currencies[code].defaultRate;
 }
-['JPY', 'THB', 'USD', 'VND'].forEach(c => {
-    if (!rates[c]) rates[c] = currencies[c].defaultRate;
-});
+function isManual(code) { return manualRates[code] > 0; }
 
-function saveRates() {
-    localStorage.setItem('wallet_rates', JSON.stringify(rates));
+async function fetchLiveRates() {
+    try {
+        const symbols = Object.keys(currencies).join(',');
+        const res = await fetch(`https://api.frankfurter.dev/v2/rates?base=TWD&quotes=${symbols}`);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error('no rates');
+        const ratesByCode = {};
+        data.forEach(r => { ratesByCode[r.quote] = r.rate; });
+        // ratesByCode[code] = 1 台幣換多少外幣
+        Object.keys(currencies).forEach(code => {
+            const perTwd = ratesByCode[code];
+            if (!(perTwd > 0)) return;
+            liveRates[code] = currencies[code].op === 'divide'
+                ? Math.round(perTwd * 10000) / 10000
+                : Math.round((1 / perTwd) * 10000) / 10000;
+        });
+        liveDate = data[0]?.date || new Date().toISOString().split('T')[0];
+        localStorage.setItem('wallet_live_rates', JSON.stringify(liveRates));
+        localStorage.setItem('wallet_live_date', liveDate);
+        setCurrency(activeCurrency);
+    } catch (e) {
+        console.warn('即時匯率抓取失敗，使用已存/預設匯率', e);
+        renderFxInfo();
+    }
+}
+
+function renderFxInfo() {
+    const fxDisplay = document.getElementById('fx-rate-display');
+    if (fxDisplay) fxDisplay.innerText = `匯率 ${activeCurrency} : ${currentRate(activeCurrency)}`;
+    const note = document.getElementById('fx-rate-note');
+    if (note) {
+        note.innerText = isManual(activeCurrency)
+            ? '手動匯率（點匯率可修改）'
+            : (liveDate ? `即時匯率 ${liveDate}（點匯率可手動修改）` : '預設匯率（點匯率可手動修改）');
+    }
+    document.getElementById('fx-reset-btn')?.classList.toggle('hidden', !isManual(activeCurrency));
 }
 
 window.setCurrency = function (code) {
+    if (!currencies[code]) code = 'CNY';
     activeCurrency = code;
-    localStorage.setItem('wallet_active_currency', code);
-
-    // Update tabs
     Object.keys(currencies).forEach(c => {
         const btn = document.getElementById(`tab-${c}`);
         if (btn) {
-            if (c === code) {
-                btn.className = "flex-1 py-2 rounded-xl text-sm font-bold bg-white shadow-sm text-sky-600 transition-all";
-            } else {
-                btn.className = "flex-1 py-2 rounded-xl text-sm font-bold text-slate-400 transition-all";
-            }
+            btn.className = c === code
+                ? "flex-1 py-2 rounded-xl text-sm font-bold bg-white shadow-sm text-sky-600 transition-all"
+                : "flex-1 py-2 rounded-xl text-sm font-bold text-slate-400 transition-all";
         }
     });
-
-    // Update label
     updateDisplayLabels();
-
-    // Update rate display
-    const fxDisplay = document.getElementById('fx-rate-display');
-    if (fxDisplay) {
-        fxDisplay.innerText = `匯率 ${code} : ${rates[code]}`;
-    }
-
-    // Refresh calculation if not empty
+    renderFxInfo();
     const display = document.getElementById('calc-display');
-    if (display && display.innerText !== '0') {
-        handleCalcInput();
-    } else {
-        updateTwdResult(0);
-    }
-}
+    if (display && display.innerText !== '0') handleCalcInput();
+    else updateTwdResult(0);
+};
 
 window.toggleSwap = function () {
     swapMode = !swapMode;
@@ -65,19 +85,15 @@ window.toggleSwap = function () {
     if (display) display.innerText = '0';
     updateDisplayLabels();
     updateTwdResult(0);
-}
+};
 
 function updateDisplayLabels() {
-    const calcLabel = document.getElementById('calc-currency-label');
     const resLabel = document.getElementById('res-currency-label');
     const resUnit = document.getElementById('res-unit');
-
     if (swapMode) {
-        if (calcLabel) calcLabel.innerText = `TWD`;
         if (resLabel) resLabel.innerText = activeCurrency;
         if (resUnit) resUnit.innerText = currencies[activeCurrency].label;
     } else {
-        if (calcLabel) calcLabel.innerText = `${activeCurrency}`;
         if (resLabel) resLabel.innerText = 'TWD';
         if (resUnit) resUnit.innerText = '元';
     }
@@ -86,93 +102,74 @@ function updateDisplayLabels() {
 window.appendCalc = function (val) {
     const display = document.getElementById('calc-display');
     if (!display) return;
-    if (display.innerText === '0' && val !== '.') {
-        display.innerText = val;
-    } else {
-        display.innerText += val;
-    }
+    if (display.innerText === '0' && val !== '.') display.innerText = val;
+    else display.innerText += val;
     handleCalcInput();
-}
+};
 
 window.clearCalc = function () {
     const display = document.getElementById('calc-display');
     if (display) display.innerText = '0';
     updateTwdResult(0);
-}
+};
 
 function handleCalcInput() {
     const input = document.getElementById('calc-display').innerText;
     const equalBtn = document.getElementById('calc-equal-btn');
-
-    if (/[+\-*/]/.test(input)) {
-        if (equalBtn) equalBtn.classList.remove('hidden');
+    if (/[+\-*/]/.test(input.slice(1))) {
+        equalBtn?.classList.remove('hidden');
         updateTwdResult(0);
     } else {
-        if (equalBtn) equalBtn.classList.add('hidden');
+        equalBtn?.classList.add('hidden');
         const val = parseFloat(input);
-        if (!isNaN(val)) updateTwdResult(val);
-        else updateTwdResult(0);
+        updateTwdResult(isNaN(val) ? 0 : val);
     }
 }
 
 window.performManualCalc = function () {
     const display = document.getElementById('calc-display');
     const input = display.innerText;
+    if (!/^[0-9.+\-*/() ]+$/.test(input)) { alert("運算格式不正確哦"); return; }
     try {
         const result = Function('"use strict";return (' + input + ')')();
-        display.innerText = result;
-        const equalBtn = document.getElementById('calc-equal-btn');
-        if (equalBtn) equalBtn.classList.add('hidden');
+        display.innerText = Math.round(result * 10000) / 10000;
+        document.getElementById('calc-equal-btn')?.classList.add('hidden');
         updateTwdResult(result);
     } catch (e) {
         alert("運算格式不正確哦");
     }
-}
+};
 
 function updateTwdResult(val) {
     const el = document.getElementById('res-twd');
     if (!el) return;
-
-    if (val === 0) {
-        el.innerText = '0';
-        return;
-    }
-
+    if (!val) { el.innerText = '0'; return; }
     const cInfo = currencies[activeCurrency];
-    const rate = rates[activeCurrency];
-    let result = 0;
-
-    if (!swapMode) {
-        // Foreign -> TWD
-        if (cInfo.op === 'divide') {
-            result = val / rate;
-        } else {
-            result = val * rate;
-        }
-    } else {
-        // TWD -> Foreign
-        if (cInfo.op === 'divide') {
-            result = val * rate;
-        } else {
-            result = val / rate;
-        }
-    }
-
+    const rate = currentRate(activeCurrency);
+    let result;
+    if (!swapMode) result = cInfo.op === 'divide' ? val / rate : val * rate;
+    else result = cInfo.op === 'divide' ? val * rate : val / rate;
     el.innerText = Math.round(result).toLocaleString();
 }
 
 window.changeFxRate = function () {
     const cInfo = currencies[activeCurrency];
-    const newRate = prompt(`設定 ${cInfo.label} 匯率\n${cInfo.promptInfo}`, rates[activeCurrency]);
+    const newRate = prompt(`設定 ${cInfo.label} 匯率\n${cInfo.promptInfo}`, currentRate(activeCurrency));
     if (newRate !== null && !isNaN(newRate) && newRate > 0) {
-        rates[activeCurrency] = parseFloat(newRate);
-        saveRates();
-        setCurrency(activeCurrency); // Refresh display
+        manualRates[activeCurrency] = parseFloat(newRate);
+        localStorage.setItem('wallet_manual_rates', JSON.stringify(manualRates));
+        setCurrency(activeCurrency);
     }
-}
+};
 
-// --- INIT ---
-window.addEventListener('load', () => {
-    // 預設跳到 activeCurrency
+window.resetFxRate = function () {
+    delete manualRates[activeCurrency];
+    localStorage.setItem('wallet_manual_rates', JSON.stringify(manualRates));
     setCurrency(activeCurrency);
+    fetchLiveRates();
+};
+
+window.addEventListener('load', () => {
+    setCurrency('CNY');
+    fetchLiveRates();
 });

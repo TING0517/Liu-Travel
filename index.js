@@ -1,9 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { trips, getCurrentTripId } from './data/config.js';
 
-// --- INITIALIZE FIREBASE ---
 let db;
 try {
     const app = initializeApp(firebaseConfig);
@@ -12,27 +11,81 @@ try {
     console.error("Firebase Initialization Failed", e);
 }
 
-// --- GLOBALS ---
 let currentDay = 1;
 let itineraryItems = [];
 const tripId = getCurrentTripId();
 const currentTrip = trips.find(t => t.id === tripId) || trips[0];
-
 const getItineraryPath = () => `${tripId}_itineraries`;
 
-// --- ITINERARY CRUD LOGIC ---
+const TYPE_INFO = {
+    spot: { label: '景點', icon: 'fa-camera', dot: 'bg-sky-500' },
+    food: { label: '美食', icon: 'fa-utensils', dot: 'bg-emerald-500' },
+    transport: { label: '交通', icon: 'fa-train', dot: 'bg-violet-500' },
+    hotel: { label: '住宿', icon: 'fa-bed', dot: 'bg-indigo-500' },
+    shopping: { label: '購物', icon: 'fa-bag-shopping', dot: 'bg-pink-500' },
+    other: { label: '其他', icon: 'fa-star', dot: 'bg-slate-400' },
+    normal: { label: '其他', icon: 'fa-star', dot: 'bg-slate-400' }
+};
 
-async function fetchItinerary() {
-    if (!db) return;
-    const q = query(collection(db, getItineraryPath()));
+function tripDaysCount() {
+    const start = new Date(currentTrip.startDate + 'T00:00:00');
+    const end = new Date(currentTrip.endDate + 'T00:00:00');
+    return Math.max(1, Math.floor((end - start) / 86400000) + 1);
+}
+function dateOfDay(day) {
+    const d = new Date(currentTrip.startDate + 'T00:00:00');
+    d.setDate(d.getDate() + day - 1);
+    return d;
+}
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function hideLoading() {
+    document.getElementById('loading-overlay')?.classList.add('hidden');
+}
 
-    onSnapshot(q, (snapshot) => {
-        itineraryItems = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+function renderDaySelector() {
+    const container = document.getElementById('day-selector');
+    if (!container) return;
+    let html = '';
+    for (let i = 1; i <= tripDaysCount(); i++) {
+        const d = dateOfDay(i);
+        html += `<button onclick="switchDay(${i})" data-day="${i}"
+            class="day-btn snap-center flex-shrink-0 px-6 py-4 rounded-[1.8rem] bg-white shadow-sm border border-slate-100 min-w-[100px] font-bold text-center ${i === currentDay ? 'active-day' : ''}">
+            <span class="block text-[12px] opacity-50 uppercase mb-1">D${i}</span>${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}
+        </button>`;
+    }
+    container.innerHTML = html;
+    const daySelect = document.getElementById('event-day');
+    if (daySelect) {
+        daySelect.innerHTML = Array.from({ length: tripDaysCount() }, (_, i) => {
+            const d = dateOfDay(i + 1);
+            return `<option value="${i + 1}">D${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
+        }).join('');
+    }
+}
+
+function switchDay(day) {
+    currentDay = Math.min(Math.max(1, day), tripDaysCount());
+    const label = document.getElementById('current-day-label');
+    if (label) label.innerText = currentDay;
+    document.querySelectorAll('.day-btn').forEach(btn =>
+        btn.classList.toggle('active-day', parseInt(btn.dataset.day) === currentDay));
+    renderItinerary();
+}
+window.switchDay = switchDay;
+
+function fetchItinerary() {
+    if (!db) { hideLoading(); return; }
+    onSnapshot(query(collection(db, getItineraryPath())), (snapshot) => {
+        itineraryItems = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         renderItinerary();
         hideLoading();
     }, (err) => {
         console.error("Fetch itinerary failed", err);
         hideLoading();
+        const c = document.getElementById('itinerary-container');
+        if (c) c.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center text-red-400"><p class="font-bold">行程讀取失敗<br><span class="text-xs opacity-70">請確認網路與 Firestore 規則。</span></p></div>`;
     });
 }
 
@@ -42,28 +95,27 @@ window.openItineraryModal = function (eventId = null) {
     const form = document.getElementById('itinerary-form');
     const title = document.getElementById('itinerary-modal-title');
     const delBtn = document.getElementById('event-delete-btn');
-
     form.reset();
     document.getElementById('event-id').value = '';
-    
+    document.getElementById('event-day').value = currentDay;
     if (eventId) {
         const item = itineraryItems.find(i => i.id === eventId);
         if (item) {
             title.innerText = "編輯行程內容";
             document.getElementById('event-id').value = item.id;
-            document.getElementById('event-time').value = item.time;
-            document.getElementById('event-text').value = item.text;
+            document.getElementById('event-day').value = item.day || currentDay;
+            document.getElementById('event-time').value = item.time || '';
+            document.getElementById('event-text').value = item.text || '';
             document.getElementById('event-stay').value = item.stay || '';
-            document.getElementById('event-type').value = item.type || 'normal';
-            document.getElementById('event-highlight').checked = item.highlight || false;
+            document.getElementById('event-type').value = TYPE_INFO[item.type] ? item.type : 'other';
+            document.getElementById('event-remark').value = item.remark || '';
+            document.getElementById('event-highlight').checked = !!item.highlight;
             delBtn.classList.remove('hidden');
         }
     } else {
         title.innerText = "新增行程項目";
         delBtn.classList.add('hidden');
-        // 預設目前選取的天數
     }
-
     modal.classList.remove('hidden');
     setTimeout(() => content.classList.remove('translate-y-full'), 10);
 };
@@ -77,144 +129,118 @@ window.closeItineraryModal = function () {
 
 async function handleItinerarySubmit(e) {
     e.preventDefault();
-    if (!db) return;
-
+    if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const id = document.getElementById('event-id').value;
     const data = {
-        day: currentDay,
+        day: parseInt(document.getElementById('event-day').value) || currentDay,
         time: document.getElementById('event-time').value,
-        text: document.getElementById('event-text').value,
-        stay: document.getElementById('event-stay').value,
+        text: document.getElementById('event-text').value.trim(),
+        stay: document.getElementById('event-stay').value.trim(),
         type: document.getElementById('event-type').value,
+        remark: document.getElementById('event-remark').value.trim(),
         highlight: document.getElementById('event-highlight').checked,
         updatedAt: Timestamp.now()
     };
-
     try {
-        if (id) {
-            await updateDoc(doc(db, getItineraryPath(), id), data);
-        } else {
-            data.createdAt = Timestamp.now();
-            await addDoc(collection(db, getItineraryPath()), data);
-        }
+        if (id) await updateDoc(doc(db, getItineraryPath(), id), data);
+        else { data.createdAt = Timestamp.now(); await addDoc(collection(db, getItineraryPath()), data); }
         window.closeItineraryModal();
+        switchDay(data.day);
     } catch (err) {
         console.error("Save itinerary failed", err);
-        alert("儲存失敗，請檢查網路或 Firebase 設定。");
+        alert("儲存失敗，請檢查網路或 Firebase 規則。");
     }
 }
 
 window.deleteItineraryItem = async function () {
     const id = document.getElementById('event-id').value;
     if (!id || !confirm("確定要刪除這項行程嗎？")) return;
-
     try {
         await deleteDoc(doc(db, getItineraryPath(), id));
         window.closeItineraryModal();
     } catch (err) {
         console.error("Delete failed", err);
+        alert("刪除失敗，請檢查網路或 Firebase 規則。");
     }
 };
-
-// --- UTILS ---
-function hideLoading() {
-    const loading = document.getElementById('loading-overlay');
-    if (loading) {
-        loading.classList.add('hidden');
-    }
-}
-
-// --- UI LOGIC ---
-
-function switchDay(day) {
-    currentDay = day;
-    const label = document.getElementById('current-day-label');
-    if (label) label.innerText = day;
-    
-    document.querySelectorAll('.day-btn').forEach((btn, idx) => {
-        btn.classList.toggle('active-day', idx + 1 === day);
-    });
-    renderItinerary();
-}
-window.switchDay = switchDay;
 
 function renderItinerary() {
     const container = document.getElementById('itinerary-container');
     if (!container) return;
-    
-    // 過濾出當天的行程並按時間排序
     const dayItems = itineraryItems
         .filter(item => item.day === currentDay)
-        .sort((a, b) => a.time.localeCompare(b.time));
+        .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+
+    const hotelEl = document.getElementById('hotel-name');
+    if (hotelEl) {
+        const hotelItem = dayItems.find(i => i.type === 'hotel');
+        hotelEl.innerText = hotelItem ? hotelItem.text.replace('今晚住宿：', '') : "尚未決定住宿";
+    }
 
     if (dayItems.length === 0) {
         container.innerHTML = `
             <div class="glass-card p-10 rounded-[2.5rem] text-center text-slate-400">
                 <i class="fas fa-map-marker-alt text-4xl mb-4 opacity-20"></i>
-                <p class="font-bold">今日尚無行程紀錄<br>可以點右上角按鈕新增喔！</p>
-            </div>
-        `;
+                <p class="font-bold">這天還沒有安排行程喔<br>點「新增行程」開始編輯吧！</p>
+            </div>`;
         return;
     }
 
     container.innerHTML = dayItems.map(item => {
-        const dotClass = item.highlight ? 'bg-amber-500 ring-4 ring-amber-100' : (item.type === 'food' ? 'bg-emerald-500' : 'bg-sky-500');
-        
+        const info = TYPE_INFO[item.type] || TYPE_INFO.other;
+        const dotClass = item.highlight ? 'bg-amber-500 ring-4 ring-amber-100' : info.dot;
         return `
             <div class="relative pl-12 timeline-line pb-6 group">
                 <div class="absolute left-0 top-1 w-10 h-10 flex items-center justify-center">
                     <div class="w-4 h-4 rounded-full ${dotClass} z-10"></div>
                 </div>
-                <div class="glass-card p-5 rounded-3xl transition-all active:scale-[0.98] relative">
+                <div class="glass-card p-5 rounded-3xl relative">
                     <div class="flex justify-between items-start mb-2">
-                        <span class="font-bold text-slate-400 tracking-wider font-mono">${item.time}</span>
+                        <span class="font-bold text-slate-400 tracking-wider font-mono">${esc(item.time)}</span>
                         <div class="flex items-center gap-2">
-                            ${item.stay ? `<span class="text-[12px] bg-sky-50 px-3 py-1 rounded-full text-sky-600 font-bold"> ${item.stay}</span>` : ''}
-                            <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-sky-100 hover:text-sky-600 transition-all">
+                            <span class="text-[12px] bg-sky-50 px-3 py-1 rounded-full text-sky-600 font-bold"><i class="fas ${info.icon} mr-1"></i>${info.label}</span>
+                            ${item.stay ? `<span class="text-[12px] bg-sky-50 px-3 py-1 rounded-full text-sky-600 font-bold">${esc(item.stay)}</span>` : ''}
+                            <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-sky-100 hover:text-sky-600 transition-all" aria-label="編輯">
                                 <i class="fas fa-pen text-[10px]"></i>
                             </button>
                         </div>
                     </div>
-                    <h4 class="font-bold text-slate-800 text-xl mb-3">${item.text}</h4>
+                    <h4 class="font-bold text-slate-800 text-xl mb-1">${esc(item.text)}${item.highlight ? ' <i class="fas fa-star text-amber-400 text-sm"></i>' : ''}</h4>
+                    ${item.remark ? `<p class="text-sm text-slate-400 mb-3">${esc(item.remark)}</p>` : '<div class="mb-2"></div>'}
                     <div class="flex gap-3">
-                        <button onclick="openMap('${item.text}')" class="text-xs font-bold text-sky-600 bg-sky-50 px-4 py-2 rounded-xl">
-                            <i class="fas fa-map-marker-alt mr-1"></i> 地圖
+                        <button onclick="openMap(this.dataset.q)" data-q="${esc(item.text)}" class="text-xs font-bold text-sky-600 bg-sky-50 px-4 py-2 rounded-xl">
+                            <i class="fas fa-map-marker-alt mr-1"></i> 高德地圖
                         </button>
                         ${item.type === 'food' ? `
-                            <button onclick="openBlog('${item.text}')" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">
+                            <button onclick="openBlog(this.dataset.q)" data-q="${esc(item.text)}" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">
                                 <i class="fas fa-utensils mr-1"></i> 食記
-                            </button>
-                        ` : ''}
+                            </button>` : ''}
                     </div>
                 </div>
-            </div>
-        `;
+            </div>`;
     }).join('');
-
-    // 更新飯店資訊
-    const hotelEl = document.getElementById('hotel-name');
-    if (hotelEl) {
-        const hotelItem = dayItems.find(i => i.type === 'hotel');
-        hotelEl.innerText = hotelItem ? hotelItem.text.replace('飯店放行李-', '').replace('今晚住宿：', '') : "尚未決定住宿";
-    }
 }
 
-window.openMap = (query) => window.open(`https://www.google.com/maps/search/${encodeURIComponent(query)}`, '_blank');
-window.openBlog = (query) => window.open(`https://www.google.com/search?q=${encodeURIComponent(query + ' 食記')}`, '_blank');
+// 中國使用：地圖用高德、美食搜尋用百度
+window.openMap = (q) => window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`, '_blank');
+window.openBlog = (q) => window.open(`https://www.baidu.com/s?wd=${encodeURIComponent(q + ' 美食推薦')}`, '_blank');
+window.openHotelMap = () => {
+    const name = document.getElementById('hotel-name')?.innerText;
+    if (name && name !== '尚未決定住宿') window.openMap(name);
+};
 
-// --- INIT ---
 window.addEventListener('load', () => {
-    if (document.getElementById('itinerary-container')) {
-        fetchItinerary();
-        document.getElementById('btn-add-event')?.addEventListener('click', () => window.openItineraryModal());
-        document.getElementById('itinerary-form')?.addEventListener('submit', handleItinerarySubmit);
-        
-        const startDate = new Date(currentTrip.startDate);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        startDate.setHours(0, 0, 0, 0);
-        let day = Math.floor((today - startDate) / (1000 * 60 * 60 * 24)) + 1;
-        if (day < 1 || day > 7) day = 1;
-        switchDay(day);
-    }
+    const titleEl = document.querySelector('#main-header h1');
+    if (titleEl) titleEl.innerText = currentTrip.name;
+    const dateEl = document.getElementById('trip-date');
+    if (dateEl) dateEl.innerText = `${currentTrip.startDate.replace(/-/g, '.')} - ${currentTrip.endDate.replace(/-/g, '.')}`;
+    renderDaySelector();
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = new Date(currentTrip.startDate + 'T00:00:00');
+    let day = Math.floor((today - start) / 86400000) + 1;
+    if (day < 1 || day > tripDaysCount()) day = 1;
+    switchDay(day);
+    document.getElementById('btn-add-event')?.addEventListener('click', () => window.openItineraryModal());
+    document.getElementById('itinerary-form')?.addEventListener('submit', handleItinerarySubmit);
+    fetchItinerary();
 });

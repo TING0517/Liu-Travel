@@ -5,16 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>記帳本 - Liu Family 旅行</title>
-
-    <!-- Google Fonts: Quicksand & Noto Sans TC -->
-    <link
-        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Quicksand:wght@500;700&display=swap"
-        rel="stylesheet">
-
-    <!-- Tailwind CSS (CDN) -->
+<!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 強制安裝 PWA 檢查腳本 -->
-    <script src="force-install.js"></script>
 
     <!-- FontAwesome (CDN) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -122,42 +114,39 @@
     </style>
 </head>
 
-<body class="pb-32 bg-slate-50 no-bounce">
+<body class="pb-32 bg-slate-50">
 
-    <!-- Loading Overlay (暫時註解)
     <div id="loading-overlay">
         <div class="loader-spinner"></div>
         <div class="loading-text">雲端資料庫讀取中</div>
     </div>
-    -->
 
-    <!-- Header (暫時註解)
     <header class="coastal-gradient pt-6 pb-12 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
-        ... (內容略) ...
-    </header>
-    -->
-
-    <!-- 無花費佔位顯示 -->
-    <main class="flex flex-col items-center justify-center min-h-[100vh] px-8 text-center coastal-gradient text-white">
-        <div
-            class="w-24 h-24 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center mb-6 border border-white/30 text-white">
-            <i class="fas fa-receipt text-4xl"></i>
+        <p class="text-sky-100 text-sm font-bold mb-1">2027杭州蘇州上海之旅</p>
+        <h1 class="text-3xl font-black text-white mb-6 tracking-tight">記帳本</h1>
+        <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl p-5 text-white">
+            <div class="flex items-end justify-between gap-4">
+                <div>
+                    <span class="block text-[11px] font-bold uppercase tracking-widest text-sky-100">總花費（台幣）</span>
+                    <span class="text-4xl font-black">NT$ <span id="total-twd">0</span></span>
+                </div>
+                <div class="text-right">
+                    <span class="block text-[11px] font-bold uppercase tracking-widest text-sky-100">其中代付</span>
+                    <span class="text-xl font-black">NT$ <span id="behalf-twd">0</span></span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 mt-4">
+                <button onclick="changeFxRate()" id="fx-display" class="fx-btn">匯率 CNY : 4.94</button>
+                <span id="fx-note" class="text-xs text-sky-100"></span>
+            </div>
         </div>
-        <h2 class="text-3xl font-black mb-2 tracking-tight">目前沒有進行中的旅程</h2>
-        <p class="text-sky-100 font-medium mb-10 leading-relaxed max-w-[280px]">
-            現在是放鬆心情的好時機。<br>想念之前的回憶嗎？
-        </p>
-        <a href="history.html"
-            class="bg-white text-sky-700 px-10 py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all flex items-center gap-2">
-            <i class="fas fa-history"></i> 查看歷史旅程
-        </a>
-    </main>
+    </header>
 
-    <!-- Expense List Page (暫時註解)
-    <main class="px-5 -mt-8 relative z-20">
-        ... (內容略) ...
+    <main class="px-5 -mt-6 relative z-20">
+        <div id="day-selector" class="flex overflow-x-auto gap-3 pb-4 hide-scrollbar snap-x"></div>
+        <button onclick="openModal()" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all mb-5"><i class="fas fa-plus mr-1"></i> 新增支出</button>
+        <div id="expense-container"></div>
     </main>
-    -->
 
     <!-- New/Edit Modal -->
     <div id="expense-modal" class="fixed inset-0 z-[60] hidden">
@@ -188,16 +177,18 @@
                     <div class="space-y-2">
                         <label id="price-label"
                             class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">金額
-                            (KRW)</label>
+                            (CNY)</label>
                         <div class="currency-toggle w-full">
-                            <button type="button" onclick="setCurrency('KRW')" id="btn-krw"
-                                class="currency-btn active">KRW (韓元)</button>
+                            <button type="button" onclick="setCurrency('CNY')" id="btn-cny"
+                                class="currency-btn active">CNY (人民幣)</button>
                             <button type="button" onclick="setCurrency('TWD')" id="btn-twd" class="currency-btn">TWD
                                 (台幣)</button>
+                            <button type="button" onclick="setCurrency('KRW')" id="btn-krw" class="currency-btn">KRW
+                                (韓元)</button>
                         </div>
                     </div>
                     <div class="space-y-2">
-                        <input type="number" id="entry-price"
+                        <input type="number" step="any" min="0" id="entry-price"
                             class="form-input h-[56px] text-2xl font-black text-slate-800" placeholder="0" required>
                     </div>
                 </div>
@@ -252,11 +243,8 @@
         </a>
     </nav>
 
-    <!-- Scripts -->
-    <!--Firebase SDK -->
-    <!--Firebase SDK (暫時註解)
+    <script type="module" src="data/theme-manager.js"></script>
     <script type="module" src="ledger.js"></script>
-    -->
 </body>
 
 </html>

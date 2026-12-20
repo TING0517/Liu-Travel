@@ -41,7 +41,7 @@ export function applyTheme(tripId) {
     // 6. 更新貨幣標籤 (如果有)
     const currencyLabels = document.querySelectorAll('[data-currency-label]');
     currencyLabels.forEach(el => {
-        el.innerText = el.innerText.replace(/KRW|JPY|THB|TWD/g, trip.currency || 'KRW');
+        el.innerText = el.innerText.replace(/CNY|KRW|JPY|THB|TWD/g, trip.currency || 'KRW');
     });
 }
 

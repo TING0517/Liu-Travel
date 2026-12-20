@@ -144,7 +144,7 @@ function renderItinerary() {
                         <span class="font-bold text-slate-400 tracking-wider font-mono text-sm">${item.time}</span>
                         ${item.stay ? `<span class="text-[10px] bg-white/50 px-3 py-1 rounded-full text-slate-500 font-bold"> ${item.stay}</span>` : ''}
                     </div>
-                    <h4 class="font-bold text-slate-800 text-lg">${item.text}</h4>
+                    <h4 class="font-bold text-slate-800 text-lg">${String(item.text??'').replace(/</g,'&lt;')}</h4>${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
                 </div>
             </div>
         `;

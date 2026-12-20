@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-v3.3'; // 每次更新程式碼後，請修改此版本號
+const CACHE_NAME = 'travel-v4.0'; // 每次更新程式碼後，請修改此版本號
 
 const ASSETS = [
   './',
@@ -6,13 +6,13 @@ const ASSETS = [
   'wallet.html',
   'ledger.html',
   'weather.html',
-  'calculator.html',
   'history.html',
   'history_index.html',
   'history_ledger.html',
   'history_pdf.html',
   'style.css',
   'index.js',
+  'ledger.js',
   'wallet.js',
   'weather.js',
   'firebase-config.js',
@@ -22,7 +22,6 @@ const ASSETS = [
   'icon.png',
   'data/config.js',
   'data/theme-manager.js',
-  'force-install.js'
 ];
 
 // 安裝時立即接管

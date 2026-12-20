@@ -1,245 +1,201 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { getCurrentTripId } from './data/config.js';
+import { trips, getCurrentTripId } from './data/config.js';
 
-// --- INITIALIZE FIREBASE ---
 let db;
 try {
     const app = initializeApp(firebaseConfig);
     db = getFirestore(app);
 } catch (e) {
-    console.error("Firebase Initialization Failed. Please check your config in firebase-config.js", e);
+    console.error("Firebase Initialization Failed", e);
 }
 
-// --- GLOBALS ---
-let fxRate = 46;
+const tripId = getCurrentTripId();
+const currentTrip = trips.find(t => t.id === tripId) || trips[0];
+const EXPENSE_PATH = `${tripId}_expenses`; // 讀寫統一同一 collection
+
+// fxRate = 1 人民幣換多少台幣（主要外幣 CNY）
+let fxRate = currentTrip.fxRate || 4.94;
+let fxManual = localStorage.getItem(`fxManual_${tripId}`) === '1';
+const savedFx = parseFloat(localStorage.getItem(`fxRate_${tripId}`));
+if (savedFx > 0) fxRate = savedFx;
+
 let expenses = [];
-let currentCurrency = 'KRW';
+let currentCurrency = 'CNY';
 let activeFilterDate = 'all';
 let initialLoadDone = false;
 
-const TRIP_DATES = {
-    '2026-03-29': 'D1',
-    '2026-03-30': 'D2',
-    '2026-03-31': 'D3',
-    '2026-04-01': 'D4',
-    '2026-04-02': 'D5',
-    '2026-04-03': 'D6',
-    '2026-04-04': 'D7'
-};
-
-// --- UTILS ---
-function hideLoading() {
-    const loading = document.getElementById('loading-overlay');
-    if (loading) {
-        loading.classList.add('hidden');
+const TRIP_DATES = {};
+(function buildTripDates() {
+    const start = new Date(currentTrip.startDate + 'T00:00:00');
+    const end = new Date(currentTrip.endDate + 'T00:00:00');
+    let i = 1;
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1), i++) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        TRIP_DATES[key] = `D${i}`;
     }
+})();
+
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function hideLoading() { document.getElementById('loading-overlay')?.classList.add('hidden'); }
+function formatNumber(n) { return Math.round(n).toLocaleString(); }
+
+// 各幣別換台幣的乘數
+function rateToTwd(currency) {
+    if (currency === 'TWD') return 1;
+    if (currency === 'KRW') return 1 / 46;
+    return fxRate; // CNY
+}
+function entryTwd(item) {
+    const ori = parseFloat(item.originalPrice);
+    if (!isNaN(ori) && item.currency) return ori * rateToTwd(item.currency);
+    return (parseFloat(item.price) || 0) * fxRate;
 }
 
-function getSavedFxRate() {
-    const saved = localStorage.getItem('fxRate');
-    if (saved) {
-        fxRate = parseFloat(saved);
-        const display = document.getElementById('fx-display');
-        if (display) display.innerText = `匯率 1 : ${fxRate}`;
+function renderFx() {
+    const display = document.getElementById('fx-display');
+    if (display) display.innerText = `匯率 CNY : ${fxRate}`;
+    const note = document.getElementById('fx-note');
+    if (note) note.innerText = fxManual ? '手動匯率（點匯率可修改）' : '即時匯率（點匯率可手動修改）';
+}
+
+async function fetchLiveFx() {
+    if (fxManual) { renderFx(); return; }
+    try {
+        const res = await fetch('https://api.frankfurter.dev/v2/rates?base=CNY&quotes=TWD');
+        const data = await res.json();
+        const rate = Array.isArray(data) ? data[0]?.rate : null;
+        if (rate > 0) {
+            fxRate = Math.round(rate * 10000) / 10000;
+            localStorage.setItem(`fxRate_${tripId}`, fxRate);
+            renderFx(); updateTotals(); renderExpenses();
+            return;
+        }
+        throw new Error('no rate');
+    } catch (e) {
+        console.warn('即時匯率抓取失敗，使用已存匯率', e);
+        renderFx();
     }
 }
 
 window.changeFxRate = function () {
-    const newRate = prompt("請輸入當前的韓元對台幣匯率 (例如 46 或 45.5):", fxRate);
-    if (newRate !== null && !isNaN(newRate) && newRate > 0) {
-        fxRate = parseFloat(newRate);
-        localStorage.setItem('fxRate', fxRate);
-        const display = document.getElementById('fx-display');
-        if (display) display.innerText = `匯率 1 : ${fxRate}`;
-
-        // 立即更新所有計算數值
-        updateTotals();
-        renderExpenses();
+    const input = prompt("請輸入匯率：1 人民幣 = ? 台幣（例如 4.94）\n留空或取消則不修改；輸入 0 恢復即時匯率", fxRate);
+    if (input === null || input.trim() === '') return;
+    const val = parseFloat(input);
+    if (val === 0) {
+        fxManual = false;
+        localStorage.removeItem(`fxManual_${tripId}`);
+        fetchLiveFx();
+        return;
     }
-}
-
-function formatNumber(n) {
-    return Math.round(n).toLocaleString();
-}
+    if (!isNaN(val) && val > 0) {
+        fxRate = val;
+        fxManual = true;
+        localStorage.setItem(`fxRate_${tripId}`, fxRate);
+        localStorage.setItem(`fxManual_${tripId}`, '1');
+        renderFx(); updateTotals(); renderExpenses();
+    }
+};
 
 function updateTotals() {
-    // 總額累記容器
-    let totalKrwCount = 0;
-    let totalTwdCount = 0;
-
-    // 代付金額累記容器
-    let behalfKrwCount = 0;
-    let behalfTwdCount = 0;
-
+    let total = 0, behalf = 0;
     expenses.forEach(item => {
-        const priceKrw = parseFloat(item.price) || 0;
-        const priceOri = parseFloat(item.originalPrice) || 0;
-        const isTwd = item.currency === 'TWD';
-        const isOnBehalf = item.isOnBehalf === true;
-
-        // 1. 韓元總額計算：一律使用換算後的韓元值 (price)
-        totalKrwCount += priceKrw;
-        if (isOnBehalf) behalfKrwCount += priceKrw;
-
-        // 2. 台幣總額計算：
-        // 如果原本就是台幣計帳，直接用原始金額；如果是韓元，則按當前匯率換算
-        const entryTwd = isTwd ? priceOri : (priceKrw / fxRate);
-        totalTwdCount += entryTwd;
-        if (isOnBehalf) behalfTwdCount += entryTwd;
+        const twd = entryTwd(item);
+        total += twd;
+        if (item.isOnBehalf) behalf += twd;
     });
-
-    // 渲染到介面
-    const totalTwdEl = document.getElementById('total-twd');
-    const behalfTwdEl = document.getElementById('behalf-twd');
-    
-    if (totalTwdEl) totalTwdEl.innerText = formatNumber(Math.round(totalTwdCount));
-    if (behalfTwdEl) behalfTwdEl.innerText = formatNumber(Math.round(behalfTwdCount));
+    const t = document.getElementById('total-twd');
+    const b = document.getElementById('behalf-twd');
+    if (t) t.innerText = formatNumber(total);
+    if (b) b.innerText = formatNumber(behalf);
 }
 
-// --- UI RENDER ---
 function renderExpenses() {
     const container = document.getElementById('expense-container');
     if (!container) return;
-
-    if (expenses.length === 0) {
+    const filtered = activeFilterDate === 'all' ? expenses : expenses.filter(i => i.date === activeFilterDate);
+    if (filtered.length === 0) {
         container.innerHTML = `
-            <div class="glass-card p-10 mt-16 rounded-3xl text-center text-slate-400">
+            <div class="glass-card p-10 rounded-3xl text-center text-slate-400">
                 <i class="fas fa-receipt text-5xl mb-4 opacity-20"></i>
-                <p class="font-bold">目前還沒有任何支出喔<br>點擊上方按鈕開始記帳吧！</p>
-            </div>
-        `;
-        return;
-    }
-
-    // 過濾邏輯
-    let groupedExpenses = expenses;
-    if (activeFilterDate !== 'all') {
-        groupedExpenses = expenses.filter(item => item.date === activeFilterDate);
-    }
-
-    if (groupedExpenses.length === 0) {
-        container.innerHTML = `
-            <div class="glass-card p-10 mt-1 rounded-3xl text-center text-slate-400">
-                <i class="fas fa-calendar-day text-5xl mb-4 opacity-20"></i>
                 <p class="font-bold">${activeFilterDate === 'all' ? '目前還沒有任何支出喔' : '此日期尚無支出項目喔'}<br>點擊上方按鈕開始記帳吧！</p>
-            </div>
-        `;
+            </div>`;
+        updateTotals();
         return;
     }
-
-    // 按日期分組
     const groups = {};
-    groupedExpenses.forEach(item => {
-        const d = item.date;
-        if (!groups[d]) groups[d] = [];
-        groups[d].push(item);
-    });
-
-    const sortedDates = Object.keys(groups).sort((a, b) => a.localeCompare(b));
-
-    container.innerHTML = sortedDates.map(date => `
+    filtered.forEach(item => { (groups[item.date] ||= []).push(item); });
+    const sortedDates = Object.keys(groups).sort();
+    container.innerHTML = sortedDates.map(date => {
+        const dayTotal = groups[date].reduce((sum, i) => sum + entryTwd(i), 0);
+        return `
         <div class="mb-6">
             <div class="flex items-center gap-3 mb-3 ml-2">
-                <span class="text-sm font-black text-slate-400 uppercase tracking-widest">${date.replace(/-/g, '/')}</span>
+                <span class="text-sm font-black text-slate-400 uppercase tracking-widest">${esc(date.replace(/-/g, '/'))}${TRIP_DATES[date] ? ' · ' + TRIP_DATES[date] : ''}</span>
                 <div class="h-px bg-slate-200 flex-1"></div>
+                <span class="text-sm font-black text-slate-400">NT$ ${formatNumber(dayTotal)}</span>
             </div>
             <div class="space-y-3">
-                ${groups[date].map(item => {
-        const twdAmount = item.currency === 'TWD' ? item.originalPrice : Math.round(item.price / fxRate);
-        const krwAmount = item.price;
-        const isOnBehalf = item.isOnBehalf === true;
-
-        return `
-                    <div class="glass-card expense-card p-5 rounded-[2rem] flex items-center justify-between border-white/40 shadow-sm relative group">
+                ${groups[date].map(item => `
+                    <div class="glass-card expense-card p-5 rounded-[2rem] flex items-center justify-between border-white/40 shadow-sm">
                         <div class="flex items-center gap-4 flex-1 min-w-0">
                             <div class="min-w-0">
-                                ${isOnBehalf ? `
-                                <div class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-wider mb-1.5 border border-indigo-100/50">
-                                    <i class="fas fa-hand-holding-dollar mr-1"></i> 代付
-                                </div>` : ''}
-                                <h4 class="font-bold text-slate-800 truncate flex items-center gap-2 text-lg">
-                                    ${item.name}
-                                </h4>
-                                ${item.remark ? `<p class="text-xs text-slate-400 truncate">${item.remark}</p>` : ''}
+                                ${item.isOnBehalf ? `<div class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-wider mb-1.5 border border-indigo-100/50"><i class="fas fa-hand-holding-dollar mr-1"></i> 代付</div>` : ''}
+                                <h4 class="font-bold text-slate-800 truncate text-lg">${esc(item.name)}</h4>
+                                ${item.remark ? `<p class="text-xs text-slate-400 truncate">${esc(item.remark)}</p>` : ''}
                             </div>
                         </div>
                         <div class="text-right flex items-center gap-4 ml-4">
                             <div>
-                                <div class="font-black ${isOnBehalf ? 'text-indigo-600' : 'text-slate-800'} text-xl">
-                                    <span class="text-xs text-slate-400 font-bold mr-1">TWD</span> ${formatNumber(twdAmount)}
+                                <div class="font-black ${item.isOnBehalf ? 'text-indigo-600' : 'text-slate-800'} text-xl">
+                                    <span class="text-xs text-slate-400 font-bold mr-1">TWD</span> ${formatNumber(entryTwd(item))}
                                 </div>
-                                ${item.currency === 'KRW' ? `
-                                <div class="text-sm font-bold text-slate-400">
-                                    ${formatNumber(krwAmount)} <span class="text-[10px] uppercase font-bold">KRW</span>
-                                </div>` : ''}
+                                ${item.currency && item.currency !== 'TWD' ? `<div class="text-sm font-bold text-slate-400">${formatNumber(item.originalPrice)} <span class="text-[10px] uppercase font-bold">${esc(item.currency)}</span></div>` : ''}
                             </div>
-                            <button onclick="window.openEditModal('${item.id}')" class="w-10 h-10 rounded-xl bg-slate-50 text-slate-300 hover:text-sky-600 hover:bg-sky-50 transition-all active:scale-90">
+                            <button onclick="window.openEditModal('${item.id}')" class="w-10 h-10 rounded-xl bg-slate-50 text-slate-300 hover:text-sky-600 hover:bg-sky-50 transition-all active:scale-90" aria-label="編輯">
                                 <i class="fas fa-pen text-sm"></i>
                             </button>
                         </div>
-                    </div>
-                `}).join('')}
+                    </div>`).join('')}
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
     updateTotals();
 }
 
 function renderDaySelector() {
     const selector = document.getElementById('day-selector');
     if (!selector) return;
-
-    // 取得所有有支出的日期，並與旅程基準日合併
-    const expenseDates = [...new Set(expenses.map(item => item.date))];
-    const allDates = [...new Set([...Object.keys(TRIP_DATES), ...expenseDates])];
-    allDates.sort((a, b) => a.localeCompare(b));
-
+    const allDates = [...new Set([...Object.keys(TRIP_DATES), ...expenses.map(i => i.date)])].sort();
     let html = `
-        <button onclick="setFilterDate('all')" 
-            class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" 
-            data-date="all">
-            <span class="block text-[14px] opacity-50 uppercase mb-1">ALL</span>
-            全部
-        </button>
-    `;
-
+        <button onclick="setFilterDate('all')" class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
+            <span class="block text-[14px] opacity-50 uppercase mb-1">ALL</span>全部
+        </button>`;
     allDates.forEach(date => {
-        const dayLabel = TRIP_DATES[date] || 'EXTRA';
-        const dateParts = date.split('-');
-        const displayDate = dateParts.length >= 3 ? `${parseInt(dateParts[1])}/${parseInt(dateParts[2])}` : date;
-
+        const parts = date.split('-');
         html += `
-            <button onclick="setFilterDate('${date}')" 
-                class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" 
-                data-date="${date}">
-                <span class="block text-[14px] opacity-50 uppercase mb-1">${dayLabel}</span>
-                ${displayDate}
-            </button>
-        `;
+            <button onclick="setFilterDate('${date}')" class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
+                <span class="block text-[14px] opacity-50 uppercase mb-1">${TRIP_DATES[date] || 'EXTRA'}</span>${parseInt(parts[1])}/${parseInt(parts[2])}
+            </button>`;
     });
-
     selector.innerHTML = html;
 }
 
-// --- MODAL LOGIC ---
 window.openModal = function () {
     const modal = document.getElementById('expense-modal');
     const content = document.getElementById('modal-content');
-    const form = document.getElementById('expense-form');
-    const title = document.getElementById('modal-title');
-    const delBtn = document.getElementById('delete-btn');
-
-    // Reset Form
-    form.reset();
+    document.getElementById('expense-form').reset();
     document.getElementById('entry-id').value = '';
-    document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
-    title.innerText = "新增支出項目";
-    delBtn.classList.add('hidden');
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    document.getElementById('entry-date').value = TRIP_DATES[todayKey] ? todayKey : currentTrip.startDate;
+    document.getElementById('modal-title').innerText = "新增支出項目";
+    document.getElementById('delete-btn').classList.add('hidden');
     document.getElementById('entry-behalf').checked = false;
-    window.setCurrency('KRW');
-
+    window.setCurrency('CNY');
     modal.classList.remove('hidden');
     setTimeout(() => content.classList.remove('translate-y-full'), 10);
 };
@@ -247,20 +203,16 @@ window.openModal = function () {
 window.openEditModal = function (id) {
     const item = expenses.find(e => e.id === id);
     if (!item) return;
-
     window.openModal();
-
     document.getElementById('modal-title').innerText = "編輯支出內容";
     document.getElementById('entry-id').value = item.id;
     document.getElementById('entry-date').value = item.date;
-    document.getElementById('entry-name').value = item.name;
-    document.getElementById('entry-price').value = item.currency === 'TWD' ? item.originalPrice : item.price;
+    document.getElementById('entry-name').value = item.name || '';
+    document.getElementById('entry-price').value = item.originalPrice ?? item.price ?? '';
     document.getElementById('entry-remark').value = item.remark || '';
-    document.getElementById('entry-behalf').checked = item.isOnBehalf || false;
+    document.getElementById('entry-behalf').checked = !!item.isOnBehalf;
     document.getElementById('delete-btn').classList.remove('hidden');
-    window.setCurrency(item.currency || 'KRW');
-
-    window.setCurrency(item.currency || 'KRW');
+    window.setCurrency(item.currency || 'CNY');
 };
 
 window.closeModal = function () {
@@ -272,165 +224,98 @@ window.closeModal = function () {
 
 window.setCurrency = function (cur) {
     currentCurrency = cur;
-    const btnKrw = document.getElementById('btn-krw');
-    const btnTwd = document.getElementById('btn-twd');
-    const priceLabel = document.getElementById('price-label');
-
-    if (cur === 'KRW') {
-        btnKrw.classList.add('active');
-        btnTwd.classList.remove('active');
-        priceLabel.innerText = '金額 (KRW)';
-    } else {
-        btnTwd.classList.add('active');
-        btnKrw.classList.remove('active');
-        priceLabel.innerText = '金額 (TWD)';
-    }
-}
+    ['CNY', 'TWD', 'KRW'].forEach(c => {
+        document.getElementById(`btn-${c.toLowerCase()}`)?.classList.toggle('active', c === cur);
+    });
+    const label = document.getElementById('price-label');
+    if (label) label.innerText = `金額 (${cur})`;
+};
 
 window.setFilterDate = function (date) {
     activeFilterDate = date;
-
-    // 更新橫向捲軸按鈕狀態
-    document.querySelectorAll('.ledger-day-btn').forEach(btn => {
-        if (btn.dataset.date === date) {
-            btn.classList.add('active-day');
-        } else {
-            btn.classList.remove('active-day');
-        }
-    });
-
+    document.querySelectorAll('.ledger-day-btn').forEach(btn =>
+        btn.classList.toggle('active-day', btn.dataset.date === date));
     renderExpenses();
-}
+};
 
-function scrollToActiveDate() {
-    const activeBtn = document.querySelector('.ledger-day-btn.active-day');
-    if (activeBtn) {
-        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
-}
-
-// Real-time calculation in modal (Removed preview per user request)
-document.getElementById('entry-price')?.addEventListener('input', (e) => {
-    // No action needed for preview
-});
-
-// --- DATABASE OPERATIONS ---
 async function saveEntry(e) {
     e.preventDefault();
-    if (!db) {
-        alert("Firebase 尚未設定完成喔！請先檢查 firebase-config.js");
-        return;
-    }
-
+    if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const id = document.getElementById('entry-id').value;
     const inputPrice = parseFloat(document.getElementById('entry-price').value);
-    const normalizedPrice = currentCurrency === 'TWD' ? Math.round(inputPrice * fxRate) : inputPrice;
-
+    if (isNaN(inputPrice) || inputPrice < 0) { alert("請輸入正確金額。"); return; }
+    // price 統一存主要外幣（CNY）金額，供歷史頁換算
+    const priceCny = inputPrice * rateToTwd(currentCurrency) / fxRate;
     const data = {
         date: document.getElementById('entry-date').value,
-        name: document.getElementById('entry-name').value,
+        name: document.getElementById('entry-name').value.trim(),
         currency: currentCurrency,
         originalPrice: inputPrice,
-        price: normalizedPrice,
-        remark: document.getElementById('entry-remark').value,
+        price: Math.round(priceCny * 100) / 100,
+        remark: document.getElementById('entry-remark').value.trim(),
         isOnBehalf: document.getElementById('entry-behalf').checked,
         updatedAt: Timestamp.now()
     };
-
     try {
-        if (id) {
-            // Update
-            await updateDoc(doc(db, "expenses", id), data);
-        } else {
-            // Add
-            data.createdAt = Timestamp.now();
-            await addDoc(collection(db, "expenses"), data);
-        }
+        if (id) await updateDoc(doc(db, EXPENSE_PATH, id), data);
+        else { data.createdAt = Timestamp.now(); await addDoc(collection(db, EXPENSE_PATH), data); }
         window.closeModal();
     } catch (err) {
         console.error("Save failed", err);
-        alert("資料儲存失敗了，請檢查您的 Firebase 設定與權限（或是不是沒連網？）");
+        alert("資料儲存失敗，請檢查網路與 Firestore 規則。");
     }
 }
 
 window.deleteEntry = async function () {
     const id = document.getElementById('entry-id').value;
-    if (!id) return;
-
-    if (!confirm("確定要刪除這筆支出嗎？")) return;
-
+    if (!id || !confirm("確定要刪除這筆支出嗎？")) return;
     try {
-        await deleteDoc(doc(db, "expenses", id));
+        await deleteDoc(doc(db, EXPENSE_PATH, id));
         window.closeModal();
     } catch (err) {
         console.error("Delete failed", err);
-        alert("刪除失敗，請檢查系統權限。");
+        alert("刪除失敗，請檢查網路與 Firestore 規則。");
     }
 };
 
-// --- INIT ---
-document.getElementById('expense-form')?.addEventListener('submit', saveEntry);
-
 function init() {
-    getSavedFxRate();
-
-    if (db) {
-        const tripId = getCurrentTripId();
-        const q = collection(db, `${tripId}_expenses`);
-        onSnapshot(q, (snapshot) => {
-            expenses = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            }));
-
-            // 本地端排序：先按日期 asc，再按建立時間 asc
-            expenses.sort((a, b) => {
-                const dateCompare = a.date.localeCompare(b.date);
-                if (dateCompare !== 0) return dateCompare;
-
-                // 如果日期相同，比較建立時間 (createdAt)
-                const timeA = a.createdAt?.toMillis() || 0;
-                const timeB = b.createdAt?.toMillis() || 0;
-                return timeA - timeB;
-            });
-
-            renderDaySelector();
-            renderExpenses();
-            hideLoading();
-
-            // 首次讀取後，自動對應當天日期
-            if (!initialLoadDone) {
-                const today = new Date().toISOString().split('T')[0];
-                const hasTodayBtn = document.querySelector(`[data-date="${today}"]`);
-                if (hasTodayBtn) {
-                    window.setFilterDate(today);
-                    setTimeout(scrollToActiveDate, 100);
-                } else {
-                    // 如果今天不在列表中，則選取全部並置中滾動
-                    setTimeout(scrollToActiveDate, 100);
-                }
-                initialLoadDone = true;
-            }
-        }, (err) => {
-            console.error("Fetch failed", err);
-            hideLoading();
-            document.getElementById('expense-container').innerHTML = `
-                <div class="glass-card p-10 rounded-3xl text-center text-red-400">
-                    <i class="fas fa-exclamation-triangle text-4xl mb-4"></i>
-                    <p class="font-bold">資料讀取失敗！<br><span class="text-xs opacity-70">請確認 Firebase Config 是否正確且 Firestore 規則已開啟。</span></p>
-                </div>
-            `;
-        });
-    } else {
-        // No Database Configured
+    renderFx();
+    fetchLiveFx();
+    document.getElementById('expense-form')?.addEventListener('submit', saveEntry);
+    if (!db) {
+        hideLoading();
         document.getElementById('expense-container').innerHTML = `
             <div class="glass-card p-10 rounded-3xl text-center text-amber-500">
-                <i class="fas fa-cog fa-spin text-4xl mb-4"></i>
-                <p class="font-bold text-lg mb-2">等一下，Firebase 還沒設定！</p>
-                <p class="text-xs opacity-70 leading-relaxed">請在檔案中填寫 <b>firebase-config.js</b> 的資料，<br>才能啟動雲端記帳功能喔。<br>做工程很累，但設定好就很療癒了呵呵。</p>
-            </div>
-        `;
+                <p class="font-bold text-lg mb-2">Firebase 還沒設定</p>
+                <p class="text-xs opacity-70">請檢查 firebase-config.js。</p>
+            </div>`;
+        return;
     }
+    onSnapshot(collection(db, EXPENSE_PATH), (snapshot) => {
+        expenses = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        expenses.sort((a, b) => {
+            const c = String(a.date).localeCompare(String(b.date));
+            if (c !== 0) return c;
+            return (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0);
+        });
+        renderDaySelector();
+        renderExpenses();
+        hideLoading();
+        if (!initialLoadDone) {
+            initialLoadDone = true;
+            const today = new Date();
+            const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            if (document.querySelector(`[data-date="${key}"]`)) window.setFilterDate(key);
+        }
+    }, (err) => {
+        console.error("Fetch failed", err);
+        hideLoading();
+        document.getElementById('expense-container').innerHTML = `
+            <div class="glass-card p-10 rounded-3xl text-center text-red-400">
+                <i class="fas fa-exclamation-triangle text-4xl mb-4"></i>
+                <p class="font-bold">資料讀取失敗<br><span class="text-xs opacity-70">請確認 Firestore 規則已開放 ${EXPENSE_PATH}。</span></p>
+            </div>`;
+    });
 }
 
 window.addEventListener('load', init);
