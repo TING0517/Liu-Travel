@@ -1229,3 +1229,54 @@ body.theme-vietnam header.coastal-gradient::before { animation:none; opacity:.4;
     display:flex; align-items:center;
     overflow-wrap:anywhere; word-break:break-word;
 }
+
+/* ===== 江南春節過場升級：西湖場景（雷峰塔＋斷橋＋燈籠串＋梅花瓣＋全寬湖面）===== */
+.loader-jiangnan { position:absolute; inset:0; overflow:visible; }
+#loading-overlay .loader-plum-petals { position:fixed; inset:0; overflow:hidden; pointer-events:none; --fall:112vh; }
+.travel-loader-sm .loader-plum-petals { position:absolute; inset:-30px -20px; overflow:hidden; --fall:230px; }
+.loader-plum-petal {
+    position:absolute; top:-4%;
+    background:radial-gradient(circle at 38% 38%,#F8D7DD,#D96B7B);
+    border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;
+    animation-name:petal-drift; animation-timing-function:linear; animation-iteration-count:infinite;
+    will-change:transform;
+}
+.jn-sun { animation:jn-sun-breathe 3.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes jn-sun-breathe { 0%,100%{opacity:.75; transform:scale(1);} 50%{opacity:1; transform:scale(1.08);} }
+.jn-mist { animation:jn-mist-drift 7s ease-in-out infinite alternate; }
+@keyframes jn-mist-drift { from{transform:translateX(-14px); opacity:.55;} to{transform:translateX(14px); opacity:.9;} }
+.jn-pagoda { filter:drop-shadow(0 5px 8px rgba(10,61,52,.28)); }
+.jn-willow { animation:jn-willow-sway 4.6s ease-in-out infinite; transform-box:fill-box; transform-origin:20% 100%; }
+@keyframes jn-willow-sway { 0%,100%{transform:rotate(-1.1deg);} 50%{transform:rotate(1.3deg);} }
+.jn-lantern { animation:header-lantern-sway 3.6s ease-in-out infinite; transform-box:fill-box; filter:drop-shadow(0 3px 7px rgba(192,57,43,.45)); }
+.jn-boat { animation:loader-boat-bob 3.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+#loading-overlay .loader-lake-full {
+    position:fixed; left:0; right:0; bottom:0; height:30vh; pointer-events:none;
+}
+.travel-loader-sm .loader-lake-full { position:absolute; left:-12%; right:-12%; bottom:-8px; height:58px; }
+.loader-lake-layer { position:absolute; left:0; bottom:0; width:200%; height:100%; }
+.loader-lake-layer.lake-a { animation:sea-flow 8s linear infinite; }
+.loader-lake-layer.lake-b { animation:sea-flow 5.6s linear infinite reverse; }
+.loader-lake-layer.lake-c { animation:sea-flow 10s linear infinite; }
+
+/* 江南頁首升級：梅花靜態散布（不再排隊掉落）＋遠山薄霧帶緩緩漂移，水波與春字紅燈籠保留 */
+body.theme-jiangnan header.coastal-gradient::before {
+    animation:none; opacity:.5;
+    background-position:14px 18px, 96px 44px, 168px 12px, 52px 78px;
+}
+body.theme-jiangnan header.coastal-gradient::after {
+    content:''; position:absolute; left:-12%; right:-12%; bottom:26px; height:44px;
+    z-index:0; pointer-events:none;
+    background:
+        radial-gradient(ellipse 46% 90% at 18% 108%, rgba(183,211,197,.34) 0 58%, transparent 72%),
+        radial-gradient(ellipse 52% 96% at 52% 112%, rgba(230,239,228,.30) 0 58%, transparent 72%),
+        radial-gradient(ellipse 44% 88% at 84% 108%, rgba(183,211,197,.30) 0 58%, transparent 72%),
+        linear-gradient(180deg, transparent 18%, rgba(253,248,238,.20) 58%, transparent 92%);
+    animation:jn-header-mist 9s ease-in-out infinite alternate;
+}
+@keyframes jn-header-mist { from{transform:translateX(-2.5%); opacity:.65;} to{transform:translateX(2.5%); opacity:1;} }
+
+@media (prefers-reduced-motion: reduce) {
+    .loader-plum-petal,.jn-sun,.jn-mist,.jn-willow,.jn-lantern,.jn-boat,
+    .loader-lake-layer,body.theme-jiangnan header.coastal-gradient::after { animation:none !important; }
+}

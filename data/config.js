@@ -175,7 +175,7 @@ export const THEMES = {
         id: 'jiangnan', label: '江南春節風',
         primary: '#0E6B5C', deep: '#0A3D34', secondary: '#B7D3C5', accent: '#C0392B',
         icon: 'fa-fan', loader: 'lantern',
-        loadingSub: '燈籠點亮中，馬上出發',
+        loadingSub: '西湖燈籠亮起中，馬上出發',
         weatherLoadingText: '正在看江南的天空…'
     },
     coast: {

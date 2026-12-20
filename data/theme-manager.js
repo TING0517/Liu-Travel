@@ -118,11 +118,120 @@ export function loaderMarkup(theme) {
                 <span class="loader-cloud loader-cloud-1"></span>
                 <span class="loader-cloud loader-cloud-2"></span>
             </div>`;
-        default: // 江南：福字燈籠＋西湖波紋
-            return `<div class="loader-lantern" aria-hidden="true">
-                <span class="lantern-string"></span><span class="lantern-cap"></span><span class="lantern-body">福</span><span class="lantern-cap"></span><span class="lantern-tassel"></span>
-            </div>
-            <div class="loader-ripples" aria-hidden="true"><span></span><span></span><span></span></div>`;
+        case 'lantern':
+        default: { // 江南春節：西湖場景——雷峰塔＋斷橋＋柳樹＋紅燈籠串＋梅花瓣＋全寬湖面
+            const petals = [
+                [3,8,10.5,0],[11,11,8,-3.6],[19,7,12,-6.8],[28,10,9,-1.5],[37,8,13,-8.4],
+                [46,11,8.6,-4.9],[55,7,11,-2.7],[63,10,9.4,-7.6],[72,8,12.4,-5.2],[80,11,8.2,-1.1],
+                [88,8,11.6,-6.2],[95,10,9.8,-4.1],[15,9,10,-9.6],[67,7,12.8,-.6]
+            ].map(([left,size,dur,delay],i)=>
+                `<span class="loader-plum-petal" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;opacity:${.6+(i%4)*.11}"></span>`).join('');
+            return `<div class="loader-jiangnan" aria-hidden="true">
+                <div class="loader-plum-petals">${petals}</div>
+                <svg class="loader-scene" viewBox="0 0 300 175" preserveAspectRatio="xMidYMax meet">
+                    <defs>
+                        <linearGradient id="jnLantern" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#E85D4A"/><stop offset=".55" stop-color="#C0392B"/><stop offset="1" stop-color="#96281B"/>
+                        </linearGradient>
+                        <linearGradient id="jnRoof" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#17594B"/><stop offset="1" stop-color="#0A3D34"/>
+                        </linearGradient>
+                    </defs>
+                    <circle class="jn-sun" cx="232" cy="46" r="27" fill="rgba(232,182,76,.38)"/>
+                    <circle cx="232" cy="46" r="18" fill="rgba(246,210,122,.75)"/>
+                    <path d="M0 108 L42 72 L82 98 L124 62 L168 94 L212 68 L300 104 V150 H0 Z" fill="rgba(46,139,116,.20)"/>
+                    <path d="M0 124 L56 92 L112 118 L172 86 L232 116 L300 96 V152 H0 Z" fill="rgba(14,107,92,.22)"/>
+                    <g class="jn-mist" fill="rgba(255,253,247,.75)">
+                        <ellipse cx="74" cy="104" rx="62" ry="8"/><ellipse cx="226" cy="118" rx="72" ry="9"/>
+                    </g>
+                    <g class="jn-pagoda">
+                        <path d="M196 150 Q232 128 270 150 L276 158 H190 Z" fill="#0E6B5C"/>
+                        <g fill="#F3E9D2">
+                            <rect x="220" y="122" width="24" height="24"/><rect x="222" y="102" width="20" height="20"/>
+                            <rect x="224" y="84" width="16" height="18"/><rect x="226" y="68" width="12" height="16"/>
+                            <rect x="228" y="54" width="8" height="14"/>
+                        </g>
+                        <g fill="url(#jnRoof)">
+                            <path d="M208 124 L232 112 L256 124 L250 130 H214 Z"/>
+                            <path d="M212 104 L232 93 L252 104 L247 109 H217 Z"/>
+                            <path d="M216 86 L232 76 L248 86 L244 91 H220 Z"/>
+                            <path d="M219 70 L232 61 L245 70 L242 74 H222 Z"/>
+                            <path d="M222 56 L232 47 L242 56 L239 60 H225 Z"/>
+                        </g>
+                        <line x1="232" y1="47" x2="232" y2="34" stroke="#C9962E" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="232" cy="32" r="3.5" fill="#E8B64C"/>
+                        <g fill="#E8B64C"><rect x="229" y="130" width="6" height="10" rx="3"/><rect x="229" y="108" width="6" height="9" rx="3"/><rect x="229" y="89" width="6" height="8" rx="3"/></g>
+                    </g>
+                    <g class="jn-willow">
+                        <path d="M24 150 Q28 116 20 92" fill="none" stroke="#5B4632" stroke-width="6" stroke-linecap="round"/>
+                        <g fill="none" stroke="#2E8B74" stroke-width="3" stroke-linecap="round" opacity=".85">
+                            <path d="M20 92 Q4 112 8 140"/><path d="M22 90 Q14 116 20 144"/><path d="M26 90 Q30 118 38 140"/>
+                            <path d="M30 94 Q44 112 50 132"/><path d="M16 96 Q2 108 -2 126"/>
+                        </g>
+                    </g>
+                    <g class="jn-bridge">
+                        <path d="M6 152 Q82 106 158 150 L158 160 Q82 122 6 162 Z" fill="#E9DFC8"/>
+                        <path d="M6 152 Q82 106 158 150" fill="none" stroke="#C9B98F" stroke-width="4"/>
+                        <path d="M44 158 Q82 128 120 158" fill="none" stroke="rgba(10,61,52,.35)" stroke-width="5"/>
+                        <g stroke="#8A7F63" stroke-width="3" stroke-linecap="round">
+                            <line x1="22" y1="140" x2="22" y2="128"/><line x1="48" y1="128" x2="48" y2="116"/>
+                            <line x1="82" y1="122" x2="82" y2="110"/><line x1="116" y1="128" x2="116" y2="116"/>
+                            <line x1="142" y1="140" x2="142" y2="128"/>
+                        </g>
+                        <path d="M14 130 Q82 100 150 130" fill="none" stroke="#8A7F63" stroke-width="3"/>
+                        <g>
+                            <rect x="72" y="88" width="20" height="24" fill="#F3E9D2"/>
+                            <path d="M62 90 L82 76 L102 90 L97 95 H67 Z" fill="url(#jnRoof)"/>
+                            <rect x="78" y="96" width="8" height="16" rx="4" fill="#C0392B"/>
+                        </g>
+                    </g>
+                    <g class="jn-plum-branch">
+                        <path d="M-4 8 Q44 14 76 42" fill="none" stroke="#4A3428" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M34 16 Q48 30 52 48" fill="none" stroke="#4A3428" stroke-width="3" stroke-linecap="round"/>
+                        <g fill="#D96B7B"><circle cx="14" cy="10" r="6"/><circle cx="36" cy="17" r="7"/><circle cx="58" cy="30" r="6"/><circle cx="74" cy="42" r="5"/><circle cx="50" cy="46" r="5"/></g>
+                        <g fill="#F3C6CE"><circle cx="12" cy="8" r="3"/><circle cx="34" cy="15" r="3.5"/><circle cx="56" cy="28" r="3"/></g>
+                    </g>
+                    <g class="jn-lantern-string">
+                        <path d="M58 4 Q160 34 292 8" fill="none" stroke="#8A6D2F" stroke-width="2"/>
+                        <g class="jn-lantern" style="transform-origin:104px 18px">
+                            <line x1="104" y1="17" x2="104" y2="27" stroke="#8A6D2F" stroke-width="2"/>
+                            <rect x="96" y="27" width="16" height="5" rx="2" fill="#E8B64C"/>
+                            <ellipse cx="104" cy="45" rx="17" ry="14" fill="url(#jnLantern)"/>
+                            <text x="104" y="51" text-anchor="middle" font-size="13" font-weight="900" fill="#FFE9B8">福</text>
+                            <rect x="96" y="58" width="16" height="5" rx="2" fill="#E8B64C"/>
+                            <path d="M99 63 l2 11 M104 63 v12 M109 63 l-2 11" stroke="#C0392B" stroke-width="2.5"/>
+                        </g>
+                        <g class="jn-lantern" style="transform-origin:176px 24px;animation-delay:.7s">
+                            <line x1="176" y1="23" x2="176" y2="33" stroke="#8A6D2F" stroke-width="2"/>
+                            <rect x="169" y="33" width="14" height="5" rx="2" fill="#E8B64C"/>
+                            <ellipse cx="176" cy="50" rx="15" ry="12" fill="url(#jnLantern)"/>
+                            <text x="176" y="55" text-anchor="middle" font-size="11" font-weight="900" fill="#FFE9B8">春</text>
+                            <rect x="169" y="61" width="14" height="5" rx="2" fill="#E8B64C"/>
+                            <path d="M172 66 l2 10 M176 66 v11 M180 66 l-2 10" stroke="#C0392B" stroke-width="2.5"/>
+                        </g>
+                        <g class="jn-lantern" style="transform-origin:258px 14px;animation-delay:1.3s">
+                            <line x1="258" y1="13" x2="258" y2="22" stroke="#8A6D2F" stroke-width="2"/>
+                            <rect x="252" y="22" width="12" height="4" rx="2" fill="#E8B64C"/>
+                            <ellipse cx="258" cy="36" rx="13" ry="11" fill="url(#jnLantern)"/>
+                            <rect x="252" y="46" width="12" height="4" rx="2" fill="#E8B64C"/>
+                            <path d="M255 50 l1 9 M258 50 v10 M261 50 l-1 9" stroke="#C0392B" stroke-width="2"/>
+                        </g>
+                    </g>
+                    <g class="jn-boat">
+                        <path d="M118 158 L176 158 L164 169 L130 169 Z" fill="#5B4632"/>
+                        <path d="M132 158 Q147 142 162 158 Z" fill="#E9DFC8"/>
+                        <path d="M132 158 Q147 142 162 158" fill="none" stroke="#8A7F63" stroke-width="2.5"/>
+                        <circle cx="178" cy="150" r="5" fill="#C0392B"/>
+                        <line x1="176" y1="155" x2="176" y2="160" stroke="#8A6D2F" stroke-width="2"/>
+                    </g>
+                </svg>
+                <div class="loader-lake-full" aria-hidden="true">
+                    <svg class="loader-lake-layer lake-a" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 52 Q75 30 150 52 T300 52 T450 52 T600 52 T750 52 T900 52 T1050 52 T1200 52 V120 H0 Z" fill="rgba(46,139,116,.30)"/></svg>
+                    <svg class="loader-lake-layer lake-b" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 66 Q75 44 150 66 T300 66 T450 66 T600 66 T750 66 T900 66 T1050 66 T1200 66 V120 H0 Z" fill="rgba(14,107,92,.42)"/></svg>
+                    <svg class="loader-lake-layer lake-c" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 82 Q75 62 150 82 T300 82 T450 82 T600 82 T750 82 T900 82 T1050 82 T1200 82 V120 H0 Z" fill="rgba(10,61,52,.72)"/></svg>
+                </div>
+            </div>`;
+        }
     }
 }
 
