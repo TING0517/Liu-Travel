@@ -66,9 +66,8 @@ function renderTabs() {
         return `<button type="button" role="tab" aria-selected="${active}"
             class="weather-tab${active ? ' weather-tab-active' : ''}" style="--city-accent:${city.accent}"
             onclick="selectCity(${i})">
-            <span class="weather-tab-name">${city.name}</span>
+            <span class="weather-tab-name"><i class="fas fa-location-dot weather-today-pin${i === todayCityIndex ? '' : ' weather-today-pin-hidden'}" ${i === todayCityIndex ? 'title="今日所在" aria-label="今日所在"' : 'aria-hidden="true"'}></i>${city.name}</span>
             <span class="weather-tab-temp"><i class="fas ${icon}"></i> ${temp}</span>
-            ${i === todayCityIndex ? '<span class="weather-today-badge">今日所在</span>' : ''}
         </button>`;
     }).join('');
 }

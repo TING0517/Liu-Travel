@@ -647,11 +647,13 @@ button:active, .weather-tab:active { transform: scale(0.95); }
     background: var(--city-accent, #0e6b5c); opacity: 0.85;
 }
 .weather-tab-active { transform: translateY(-2px); }
-.weather-today-badge {
-    display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px;
-    background: #c0392b; color: #fff; font-size: 0.72rem; font-weight: 900; line-height: 1.5;
+/* 今日所在城市：城市名前定位圖釘；每格都保留圖釘寬度，四格大小與對齊一致 */
+.weather-today-pin {
+    display: inline-block; width: 1em; margin-right: 0.2em;
+    color: #c0392b; font-size: 0.9em; text-align: center;
 }
-.weather-tab-active .weather-today-badge { background: #fff; color: #c0392b; }
+.weather-tab-active .weather-today-pin { color: #ffb3a7; }
+.weather-today-pin-hidden { visibility: hidden; }
 
 /* 天氣詳情：與江南 UI（青綠/朱紅/米白）同色系的柔和色調，狀況只低調區分 */
 .weather-detail { position: relative; overflow: hidden; transition: background 0.6s ease; }
