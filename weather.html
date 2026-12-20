@@ -60,6 +60,25 @@
 
 <body class="pb-32 bg-slate-50">
 
+    <div id="loading-overlay" role="status" aria-live="polite">
+        <div class="travel-loader" aria-hidden="true">
+            <div class="loader-lantern">
+                <span class="lantern-string"></span>
+                <span class="lantern-cap"></span>
+                <span class="lantern-body">福</span>
+                <span class="lantern-cap"></span>
+                <span class="lantern-tassel"></span>
+            </div>
+            <div class="loader-ripples"><span></span><span></span><span></span></div>
+        </div>
+        <div class="loading-text">正在看江南的天空…</div>
+        <div class="loading-sub">杭州西湖・烏鎮・蘇州市・上海市</div>
+        <div class="loading-error hidden">
+            <p class="loading-error-text"></p>
+            <button type="button" class="loading-retry-btn" onclick="location.reload()">重新載入</button>
+        </div>
+    </div>
+
     <header class="coastal-gradient text-white pt-6 pb-12 px-6 rounded-b-[2.5rem] shadow-2xl relative overflow-hidden">
         <p class="text-sky-100 text-sm font-bold mb-1">2027杭州蘇州上海之旅</p>
         <h1 data-no-auto-title class="text-3xl font-black tracking-tight">天氣</h1>

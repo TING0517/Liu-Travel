@@ -119,10 +119,18 @@ h4 {
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
 }
 
-/* Day Selector Buttons */
+/* Day Selector Buttons：主頁與記帳頁統一尺寸，適度圓角（不要太圓）、柔和陰影無邊界感 */
 .day-btn, .ledger-day-btn {
-    border-radius: 999px !important;
+    border-radius: 14px !important;
+    min-width: 88px;
+    padding: 12px 20px;
+    font-size: 1rem;
+    line-height: 1.25;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.day-btn span, .ledger-day-btn span {
+    font-size: 12px;
 }
 
 /* 底部彈窗：可捲動、避開 iPhone 安全區，按鈕黏底可點 */
@@ -146,7 +154,7 @@ h4 {
     background-color: var(--sea-blue) !important;
     color: white !important;
     border-color: var(--sea-blue) !important;
-    box-shadow: 0 8px 24px 0 rgba(0, 119, 182, 0.3);
+    box-shadow: 0 4px 14px 0 rgba(0, 119, 182, 0.18);
 }
 
 .active-day span {
@@ -543,7 +551,7 @@ body.theme-jiangnan .glass-card {
 body.theme-jiangnan .active-day {
     background-color: #0e6b5c !important;
     border-color: #0e6b5c !important;
-    box-shadow: 0 8px 32px 0 rgba(14, 107, 92, 0.35);
+    box-shadow: 0 4px 14px 0 rgba(14, 107, 92, 0.22);
 }
 body.theme-jiangnan .nav-item.active { color: #0e6b5c; }
 body.theme-jiangnan .nav-home-icon {

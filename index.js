@@ -40,13 +40,21 @@ function dateOfDay(day) {
 function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+const LOADING_MIN_MS = 1300;
+let loadingHideTimer = null;
 function hideLoading() {
-    document.getElementById('loading-overlay')?.classList.add('hidden');
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const wait = Math.max(0, LOADING_MIN_MS - performance.now());
+    clearTimeout(loadingHideTimer);
+    loadingHideTimer = setTimeout(() => overlay.classList.add('hidden'), wait);
 }
 // 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
 function showLoadingError(msg) {
     const overlay = document.getElementById('loading-overlay');
     if (!overlay || overlay.classList.contains('hidden')) return;
+    clearTimeout(loadingHideTimer);
     const err = overlay.querySelector('.loading-error');
     const errText = overlay.querySelector('.loading-error-text');
     if (errText) errText.innerHTML = msg;
@@ -61,7 +69,7 @@ function renderDaySelector() {
     for (let i = 1; i <= tripDaysCount(); i++) {
         const d = dateOfDay(i);
         html += `<button onclick="switchDay(${i})" data-day="${i}"
-            class="day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[92px] font-bold text-center ${i === currentDay ? 'active-day' : ''}">
+            class="day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${i === currentDay ? 'active-day' : ''}">
             <span class="block text-[12px] opacity-50 uppercase mb-1">D${i}</span>${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}
         </button>`;
     }

@@ -23,16 +23,21 @@ let activeFilterDate = 'all';
 
 const getExpensePath = () => `${tripId}_expenses`;
 
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+const LOADING_MIN_MS = 1300;
+let loadingHideTimer = null;
 function hideLoading() {
-    const loading = document.getElementById('loading-overlay');
-    if (loading) {
-        loading.classList.add('hidden');
-    }
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const wait = Math.max(0, LOADING_MIN_MS - performance.now());
+    clearTimeout(loadingHideTimer);
+    loadingHideTimer = setTimeout(() => overlay.classList.add('hidden'), wait);
 }
 // 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
 function showLoadingError(msg) {
     const overlay = document.getElementById('loading-overlay');
     if (!overlay || overlay.classList.contains('hidden')) return;
+    clearTimeout(loadingHideTimer);
     const err = overlay.querySelector('.loading-error');
     const errText = overlay.querySelector('.loading-error-text');
     if (errText) errText.innerHTML = msg;
@@ -192,7 +197,7 @@ function renderDaySelector() {
     const allUniqueDates = [...new Set([...dateRange, ...expenseDates])].sort();
 
     let html = `
-        <button onclick="window.setFilterDate('all')" class="day-btn snap-center flex-shrink-0 px-6 py-4 rounded-[1.5rem] bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
+        <button onclick="window.setFilterDate('all')" class="day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
             <span class="block text-[12px] opacity-50 uppercase mb-1">ALL</span>
             全部
         </button>
@@ -205,7 +210,7 @@ function renderDaySelector() {
         const displayDate = date.split('-').slice(1).join('/');
 
         html += `
-            <button onclick="window.setFilterDate('${date}')" class="day-btn snap-center flex-shrink-0 px-6 py-4 rounded-[1.5rem] bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
+            <button onclick="window.setFilterDate('${date}')" class="day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
                 <span class="block text-[12px] opacity-50 uppercase mb-1">${dayLabel}</span>
                 ${displayDate}
             </button>

@@ -14,6 +14,18 @@ try {
     if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
 } catch (e) { /* localStorage 不可用時用預設第一個 */ }
 const weatherData = new Array(CITIES.length).fill(undefined); // undefined=載入中, null=失敗
+let weatherInitialLoadDone = false;
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+const LOADING_MIN_MS = 1300;
+let loadingHideTimer = null;
+function hideLoading() {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const wait = Math.max(0, LOADING_MIN_MS - performance.now());
+    clearTimeout(loadingHideTimer);
+    loadingHideTimer = setTimeout(() => overlay.classList.add('hidden'), wait);
+}
+
 
 function renderTabs() {
     const tabs = document.getElementById('weather-tabs');
@@ -78,6 +90,8 @@ async function fetchWeather() {
         renderTabs();
         if (i === selectedIndex) renderDetail();
     }));
+    // 首次載入完成才收全屏載入畫面（最短顯示時間由 hideLoading 處理）；之後切換地點/重試不再蓋全屏
+    if (!weatherInitialLoadDone) { weatherInitialLoadDone = true; hideLoading(); }
 }
 
 function renderCity(city, data) {

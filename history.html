@@ -163,7 +163,9 @@
         try { db = getFirestore(initializeApp(firebaseConfig)); } catch (e) { console.error(e); }
 
         function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-        function hideLoading(){document.getElementById('loading-overlay')?.classList.add('hidden');}
+        // 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+        const LOADING_MIN_MS=1300; let loadingHideTimer=null;
+        function hideLoading(){const o=document.getElementById('loading-overlay');if(!o||o.classList.contains('hidden'))return;const wait=Math.max(0,LOADING_MIN_MS-performance.now());clearTimeout(loadingHideTimer);loadingHideTimer=setTimeout(()=>o.classList.add('hidden'),wait);}
 
         function renderNav(){
             document.getElementById('bottom-nav-container').innerHTML=`

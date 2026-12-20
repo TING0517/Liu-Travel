@@ -15,6 +15,16 @@ let liveRates = JSON.parse(localStorage.getItem('wallet_live_rates') || '{}');
 let liveDate = localStorage.getItem('wallet_live_date') || '';
 let manualRates = JSON.parse(localStorage.getItem('wallet_manual_rates') || '{}');
 let swapMode = false;
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+const LOADING_MIN_MS = 1300;
+let loadingHideTimer = null;
+function hideLoading() {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const wait = Math.max(0, LOADING_MIN_MS - performance.now());
+    clearTimeout(loadingHideTimer);
+    loadingHideTimer = setTimeout(() => overlay.classList.add('hidden'), wait);
+}
 
 function currentRate(code) {
     if (manualRates[code] > 0) return manualRates[code];
@@ -47,6 +57,7 @@ async function fetchLiveRates() {
         console.warn('即時匯率抓取失敗，使用已存/預設匯率', e);
         renderFxInfo();
     }
+    hideLoading();
 }
 
 function renderFxInfo() {
@@ -172,4 +183,5 @@ window.resetFxRate = function () {
 window.addEventListener('load', () => {
     setCurrency('CNY');
     fetchLiveRates();
+    setTimeout(hideLoading, 4000); // 匯率抓太久也不讓載入畫面卡住
 });

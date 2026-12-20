@@ -14,15 +14,19 @@ try {
 const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
 const EXPENSE_PATH = `${tripId}_expenses`; // 讀寫統一同一 collection
+// 記帳幣別只能是該旅程設定幣別與台幣，預設該國幣別
+const MAIN_CURRENCY = currentTrip.currency || currentTrip.mainCurrency || 'CNY';
+const CURRENCY_LABELS = { CNY: '人民幣', TWD: '台幣', KRW: '韓元', JPY: '日幣', USD: '美金', THB: '泰銖', VND: '越盾' };
+const ALLOWED_CURRENCIES = MAIN_CURRENCY === 'TWD' ? ['TWD'] : [MAIN_CURRENCY, 'TWD'];
 
-// fxRate = 1 人民幣換多少台幣（主要外幣 CNY）
+// fxRate：主要外幣匯率（fxOperator multiply=1外幣換多少台幣，divide=1台幣換多少外幣）
 let fxRate = currentTrip.fxRate || 4.94;
 let fxManual = localStorage.getItem(`fxManual_${tripId}`) === '1';
 const savedFx = parseFloat(localStorage.getItem(`fxRate_${tripId}`));
 if (savedFx > 0) fxRate = savedFx;
 
 let expenses = [];
-let currentCurrency = 'CNY';
+let currentCurrency = MAIN_CURRENCY;
 let activeFilterDate = 'all';
 let initialLoadDone = false;
 
@@ -40,11 +44,21 @@ const TRIP_DATES = {};
 function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function hideLoading() { document.getElementById('loading-overlay')?.classList.add('hidden'); }
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+const LOADING_MIN_MS = 1300;
+let loadingHideTimer = null;
+function hideLoading() {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const wait = Math.max(0, LOADING_MIN_MS - performance.now());
+    clearTimeout(loadingHideTimer);
+    loadingHideTimer = setTimeout(() => overlay.classList.add('hidden'), wait);
+}
 // 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
 function showLoadingError(msg) {
     const overlay = document.getElementById('loading-overlay');
     if (!overlay || overlay.classList.contains('hidden')) return;
+    clearTimeout(loadingHideTimer);
     const err = overlay.querySelector('.loading-error');
     const errText = overlay.querySelector('.loading-error-text');
     if (errText) errText.innerHTML = msg;
@@ -56,30 +70,32 @@ function formatNumber(n) { return Math.round(n).toLocaleString(); }
 // 各幣別換台幣的乘數
 function rateToTwd(currency) {
     if (currency === 'TWD') return 1;
-    if (currency === 'KRW') return 1 / 46;
-    return fxRate; // CNY
+    if (currency === MAIN_CURRENCY) return currentTrip.fxOperator === 'divide' ? 1 / fxRate : fxRate;
+    // 既有舊紀錄的其他幣別僅供顯示換算，新增不再提供這些選項
+    const legacy = { CNY: 4.94, KRW: 1 / 46, JPY: 0.21, USD: 31.5, THB: 0.95, VND: 1 / 800 };
+    return legacy[currency] ?? fxRate;
 }
 function entryTwd(item) {
     const ori = parseFloat(item.originalPrice);
     if (!isNaN(ori) && item.currency) return ori * rateToTwd(item.currency);
-    return (parseFloat(item.price) || 0) * fxRate;
+    return (parseFloat(item.price) || 0) * rateToTwd(MAIN_CURRENCY);
 }
 
 function renderFx() {
     const display = document.getElementById('fx-display');
-    if (display) display.innerText = `CNY: ${Number(fxRate).toFixed(2)}`;
+    if (display) display.innerText = `${MAIN_CURRENCY}: ${Number(fxRate).toFixed(2)}`;
     const note = document.getElementById('fx-note');
     if (note) note.innerText = fxManual ? '手動（點按可修改）' : '即時（點按可手動修改）';
 }
 
 async function fetchLiveFx() {
-    if (fxManual) { renderFx(); return; }
+    if (fxManual || MAIN_CURRENCY === 'TWD') { renderFx(); return; }
     try {
-        const res = await fetch('https://api.frankfurter.dev/v2/rates?base=CNY&quotes=TWD');
+        const res = await fetch(`https://api.frankfurter.dev/v2/rates?base=${MAIN_CURRENCY}&quotes=TWD`);
         const data = await res.json();
-        const rate = Array.isArray(data) ? data[0]?.rate : null;
+        const rate = Array.isArray(data) ? data[0]?.rate : null; // 1 外幣 = ? 台幣
         if (rate > 0) {
-            fxRate = Math.round(rate * 10000) / 10000;
+            fxRate = Math.round((currentTrip.fxOperator === 'divide' ? 1 / rate : rate) * 10000) / 10000;
             localStorage.setItem(`fxRate_${tripId}`, fxRate);
             renderFx(); updateTotals(); renderExpenses();
             return;
@@ -92,7 +108,8 @@ async function fetchLiveFx() {
 }
 
 window.changeFxRate = function () {
-    const input = prompt("請輸入匯率：1 人民幣 = ? 台幣（例如 4.94）\n留空或取消則不修改；輸入 0 恢復即時匯率", fxRate);
+    const fxHint = currentTrip.fxOperator === 'divide' ? `1 台幣 = ? ${CURRENCY_LABELS[MAIN_CURRENCY] || MAIN_CURRENCY}` : `1 ${CURRENCY_LABELS[MAIN_CURRENCY] || MAIN_CURRENCY} = ? 台幣`;
+    const input = prompt(`請輸入匯率：${fxHint}（例如 ${fxRate}）\n留空或取消則不修改；輸入 0 恢復即時匯率`, fxRate);
     if (input === null || input.trim() === '') return;
     const val = parseFloat(input);
     if (val === 0) {
@@ -181,14 +198,14 @@ function renderDaySelector() {
     if (!selector) return;
     const allDates = [...new Set([...Object.keys(TRIP_DATES), ...expenses.map(i => i.date)])].sort();
     let html = `
-        <button onclick="setFilterDate('all')" class="ledger-day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[88px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
-            <span class="block text-[14px] opacity-50 uppercase mb-1">ALL</span>全部
+        <button onclick="setFilterDate('all')" class="ledger-day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
+            <span class="block text-[12px] opacity-50 uppercase mb-1">ALL</span>全部
         </button>`;
     allDates.forEach(date => {
         const parts = date.split('-');
         html += `
-            <button onclick="setFilterDate('${date}')" class="ledger-day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[88px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
-                <span class="block text-[14px] opacity-50 uppercase mb-1">${TRIP_DATES[date] || 'EXTRA'}</span>${parseInt(parts[1])}/${parseInt(parts[2])}
+            <button onclick="setFilterDate('${date}')" class="ledger-day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
+                <span class="block text-[12px] opacity-50 uppercase mb-1">${TRIP_DATES[date] || 'EXTRA'}</span>${parseInt(parts[1])}/${parseInt(parts[2])}
             </button>`;
     });
     selector.innerHTML = html;
@@ -205,7 +222,7 @@ window.openModal = function () {
     document.getElementById('modal-title').innerText = "新增支出項目";
     document.getElementById('delete-btn').classList.add('hidden');
     document.getElementById('entry-behalf').checked = false;
-    window.setCurrency('CNY');
+    window.setCurrency(MAIN_CURRENCY);
     modal.classList.remove('hidden');
     setTimeout(() => content.classList.remove('translate-y-full'), 10);
 };
@@ -222,7 +239,7 @@ window.openEditModal = function (id) {
     document.getElementById('entry-remark').value = item.remark || '';
     document.getElementById('entry-behalf').checked = !!item.isOnBehalf;
     document.getElementById('delete-btn').classList.remove('hidden');
-    window.setCurrency(item.currency || 'CNY');
+    window.setCurrency(item.currency || MAIN_CURRENCY);
 };
 
 window.closeModal = function () {
@@ -232,9 +249,17 @@ window.closeModal = function () {
     setTimeout(() => modal.classList.add('hidden'), 300);
 };
 
+function renderCurrencyToggle() {
+    const toggle = document.getElementById('currency-toggle');
+    if (!toggle) return;
+    toggle.innerHTML = ALLOWED_CURRENCIES.map(c =>
+        `<button type="button" onclick="setCurrency('${c}')" id="btn-${c.toLowerCase()}" class="currency-btn${c === currentCurrency ? ' active' : ''}">${c} (${CURRENCY_LABELS[c] || c})</button>`
+    ).join('');
+}
+
 window.setCurrency = function (cur) {
     currentCurrency = cur;
-    ['CNY', 'TWD', 'KRW'].forEach(c => {
+    ALLOWED_CURRENCIES.forEach(c => {
         document.getElementById(`btn-${c.toLowerCase()}`)?.classList.toggle('active', c === cur);
     });
     const label = document.getElementById('price-label');
@@ -254,14 +279,14 @@ async function saveEntry(e) {
     const id = document.getElementById('entry-id').value;
     const inputPrice = parseFloat(document.getElementById('entry-price').value);
     if (isNaN(inputPrice) || inputPrice < 0) { alert("請輸入正確金額。"); return; }
-    // price 統一存主要外幣（CNY）金額，供歷史頁換算
-    const priceCny = inputPrice * rateToTwd(currentCurrency) / fxRate;
+    // price 統一存主要外幣金額，供歷史頁換算
+    const priceMain = inputPrice * rateToTwd(currentCurrency) / rateToTwd(MAIN_CURRENCY);
     const data = {
         date: document.getElementById('entry-date').value,
         name: document.getElementById('entry-name').value.trim(),
         currency: currentCurrency,
         originalPrice: inputPrice,
-        price: Math.round(priceCny * 100) / 100,
+        price: Math.round(priceMain * 100) / 100,
         remark: document.getElementById('entry-remark').value.trim(),
         isOnBehalf: document.getElementById('entry-behalf').checked,
         updatedAt: Timestamp.now()
@@ -289,6 +314,8 @@ window.deleteEntry = async function () {
 };
 
 function init() {
+    renderCurrencyToggle();
+    window.setCurrency(MAIN_CURRENCY);
     renderFx();
     fetchLiveFx();
     document.getElementById('expense-form')?.addEventListener('submit', saveEntry);

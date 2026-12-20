@@ -164,7 +164,7 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 mt-4">
-                <button onclick="changeFxRate()" id="fx-display" class="fx-btn">CNY: 4.94</button>
+                <button onclick="changeFxRate()" id="fx-display" class="fx-btn"></button>
                 <span id="fx-note" class="text-xs text-sky-100"></span>
             </div>
         </div>
@@ -204,16 +204,9 @@
                 <div class="space-y-4">
                     <div class="space-y-2">
                         <label id="price-label"
-                            class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">金額
-                            (CNY)</label>
-                        <div class="currency-toggle w-full">
-                            <button type="button" onclick="setCurrency('CNY')" id="btn-cny"
-                                class="currency-btn active">CNY (人民幣)</button>
-                            <button type="button" onclick="setCurrency('TWD')" id="btn-twd" class="currency-btn">TWD
-                                (台幣)</button>
-                            <button type="button" onclick="setCurrency('KRW')" id="btn-krw" class="currency-btn">KRW
-                                (韓元)</button>
-                        </div>
+                            class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">金額</label>
+                        <!-- 幣別只有該旅程設定幣別與台幣，由 ledger.js 依旅程產生 -->
+                        <div class="currency-toggle w-full" id="currency-toggle"></div>
                     </div>
                     <div class="space-y-2">
                         <input type="number" step="any" min="0" id="entry-price"
