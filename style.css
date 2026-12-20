@@ -601,3 +601,78 @@ body.theme-jiangnan .btn-accent {
     box-shadow: 0 8px 20px rgba(14, 107, 92, 0.35);
 }
 .weather-tab-active .weather-tab-temp { opacity: 1; }
+
+/* --- 動態感：進場、按壓、過渡（輕量 CSS，保留江南配色）--- */
+@keyframes page-enter {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes card-enter {
+    from { opacity: 0; transform: translateY(16px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes header-pan {
+    0%, 100% { background-position: center 30%; }
+    50% { background-position: center 45%; }
+}
+@keyframes deco-float {
+    0%, 100% { transform: rotate(12deg) translateY(0); }
+    50% { transform: rotate(9deg) translateY(-10px); }
+}
+@keyframes gradient-flow {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+main, header.coastal-gradient { animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+header.coastal-gradient { background-size: 180% 180%; animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, gradient-flow 14s ease-in-out infinite; }
+#main-header { animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, header-pan 18s ease-in-out infinite; }
+#header-decoration { animation: deco-float 7s ease-in-out infinite; will-change: transform; }
+.glass-card { animation: card-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+#itinerary-container > *, #expense-container > *, #weather-container > * { animation: card-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+#itinerary-container > *:nth-child(2), #expense-container > *:nth-child(2) { animation-delay: 0.05s; }
+#itinerary-container > *:nth-child(3), #expense-container > *:nth-child(3) { animation-delay: 0.1s; }
+#itinerary-container > *:nth-child(4), #expense-container > *:nth-child(4) { animation-delay: 0.15s; }
+#itinerary-container > *:nth-child(5), #expense-container > *:nth-child(5) { animation-delay: 0.2s; }
+#itinerary-container > *:nth-child(n+6), #expense-container > *:nth-child(n+6) { animation-delay: 0.25s; }
+button, .nav-item, .weather-tab, .day-btn, .ledger-day-btn {
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+button:active, .weather-tab:active { transform: scale(0.95); }
+.day-btn:active, .ledger-day-btn:active { transform: scale(0.94); }
+.nav-item:active i { transform: translateY(1px) scale(0.88); }
+.expense-card:active { transform: scale(0.98); }
+.weather-tab { position: relative; overflow: hidden; }
+.weather-tab::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: var(--city-accent, #0e6b5c); opacity: 0.85;
+}
+.weather-tab-active { transform: translateY(-2px); }
+.weather-today-badge {
+    display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px;
+    background: #c0392b; color: #fff; font-size: 0.62rem; font-weight: 900; line-height: 1.5;
+}
+.weather-tab-active .weather-today-badge { background: #fff; color: #c0392b; }
+
+/* 天氣詳情：依天氣狀況換色調，不再整頁一片綠 */
+.weather-detail { position: relative; overflow: hidden; transition: background 0.6s ease; }
+.weather-detail::after {
+    content: ''; position: absolute; right: -70px; top: -70px; width: 220px; height: 220px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%);
+    animation: deco-float 9s ease-in-out infinite; pointer-events: none;
+}
+.wx-sunny { background: linear-gradient(150deg, #b45309 0%, #d97706 45%, #0e6b5c 130%) !important; }
+.wx-cloudy { background: linear-gradient(150deg, #475569 0%, #64748b 50%, #0e6b5c 135%) !important; }
+.wx-rain { background: linear-gradient(150deg, #1e3a5f 0%, #2563eb 55%, #0e6b5c 140%) !important; }
+.wx-snow { background: linear-gradient(150deg, #7dd3fc 0%, #e0f2fe 55%, #99f6e4 130%) !important; color: #164e63 !important; }
+.wx-fog { background: linear-gradient(150deg, #6b7280 0%, #9ca3af 55%, #5f7161 135%) !important; }
+.wx-storm { background: linear-gradient(150deg, #312e81 0%, #4c1d95 55%, #0a3d34 140%) !important; }
+.wx-snow .text-sky-100, .wx-snow .text-sky-200, .wx-snow .text-white\/70, .wx-snow .text-white\/50 { color: #155e75 !important; }
+.wx-snow .border-white\/20, .wx-snow .border-white\/10 { border-color: rgba(21, 94, 117, 0.25) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    main, header.coastal-gradient, #main-header, #header-decoration,
+    .glass-card, #itinerary-container > *, #expense-container > *, #weather-container > *,
+    .weather-detail::after { animation: none !important; }
+    button, .nav-item, .weather-tab, .day-btn, .ledger-day-btn { transition: none; }
+    button:active, .weather-tab:active, .day-btn:active, .ledger-day-btn:active { transform: none; }
+}

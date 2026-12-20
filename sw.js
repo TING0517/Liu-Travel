@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-v4.7'; // 每次更新程式碼後，請修改此版本號
+const CACHE_NAME = 'travel-v4.8'; // 每次更新程式碼後，請修改此版本號
 
 const ASSETS = [
   './',

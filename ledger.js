@@ -127,6 +127,25 @@ window.changeFxRate = function () {
     }
 };
 
+
+// 總額數字滾動動畫（尊重減少動態偏好時直接顯示）
+const numberAnimState = new WeakMap();
+function animateNumber(el, target) {
+    if (!el) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const from = numberAnimState.get(el) || 0;
+    numberAnimState.set(el, target);
+    if (reduced || from === target) { el.innerText = formatNumber(target); return; }
+    const start = performance.now(), dur = 600;
+    const tick = (now) => {
+        const k = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - k, 3);
+        el.innerText = formatNumber(from + (target - from) * eased);
+        if (k < 1 && numberAnimState.get(el) === target) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+}
+
 function updateTotals() {
     let total = 0, behalf = 0;
     expenses.forEach(item => {
@@ -134,10 +153,8 @@ function updateTotals() {
         total += twd;
         if (item.isOnBehalf) behalf += twd;
     });
-    const t = document.getElementById('total-twd');
-    const b = document.getElementById('behalf-twd');
-    if (t) t.innerText = formatNumber(total);
-    if (b) b.innerText = formatNumber(behalf);
+    animateNumber(document.getElementById('total-twd'), total);
+    animateNumber(document.getElementById('behalf-twd'), behalf);
 }
 
 function renderExpenses() {

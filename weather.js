@@ -2,17 +2,45 @@
 // 上方四地點切換列（杭州西湖 / 烏鎮 / 蘇州市 / 上海市），點擊切換下方詳情
 // Open-Meteo，Asia/Shanghai
 const CITIES = [
-    { name: '杭州西湖', lat: 30.2431, lng: 120.1505 },
-    { name: '烏鎮', lat: 30.745, lng: 120.491 },
-    { name: '蘇州市', lat: 31.2989, lng: 120.5853 },
-    { name: '上海市', lat: 31.2304, lng: 121.4737 }
+    { name: '杭州西湖', lat: 30.2431, lng: 120.1505, accent: '#0e6b5c' },
+    { name: '烏鎮', lat: 30.745, lng: 120.491, accent: '#4f46e5' },
+    { name: '蘇州市', lat: 31.2989, lng: 120.5853, accent: '#be185d' },
+    { name: '上海市', lat: 31.2304, lng: 121.4737, accent: '#c0392b' }
 ];
 
-let selectedIndex = 0;
+// 依旅遊日期自動切換城市：每趟旅程一張「日期 → 城市 index」對應表，未來旅程照格式加即可。
+// 2027 中國行：1/30 杭州、1/31 烏鎮（一日遊）、2/1 杭州、2/2 蘇州（白天靈隱寺、傍晚抵蘇州，
+// 以當晚住宿城市為準）、2/3 蘇州、2/4 上海（當天移往上海）、2/5–2/7 上海。
+// 出發前預設第一站杭州西湖；旅程結束後停在最後一站上海市。
+const TRIP_CITY_SCHEDULES = {
+    '2027_china': [
+        { from: '2027-01-30', to: '2027-01-30', city: 0 },
+        { from: '2027-01-31', to: '2027-01-31', city: 1 },
+        { from: '2027-02-01', to: '2027-02-01', city: 0 },
+        { from: '2027-02-02', to: '2027-02-03', city: 2 },
+        { from: '2027-02-04', to: '2027-02-07', city: 3 }
+    ]
+};
+function autoCityIndex(today = new Date()) {
+    let tripId = '2027_china';
+    try { tripId = localStorage.getItem('currentTripId') || tripId; } catch (e) { /* 用預設 */ }
+    const schedule = TRIP_CITY_SCHEDULES[tripId];
+    if (!schedule || !schedule.length) return 0;
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    if (key < schedule[0].from) return schedule[0].city;
+    for (const seg of schedule) if (key >= seg.from && key <= seg.to) return seg.city;
+    return schedule[schedule.length - 1].city;
+}
+const todayCityIndex = autoCityIndex();
+
+// 預設依旅遊日期自動選城市；用戶本次手動切換過（sessionStorage 標記）就尊重手動選擇，不被自動蓋掉
+let selectedIndex = todayCityIndex;
 try {
-    const saved = parseInt(localStorage.getItem('weatherCityIndex'), 10);
-    if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
-} catch (e) { /* localStorage 不可用時用預設第一個 */ }
+    if (sessionStorage.getItem('weatherManualSelect') === '1') {
+        const saved = parseInt(localStorage.getItem('weatherCityIndex'), 10);
+        if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
+    }
+} catch (e) { /* 儲存不可用時用自動城市 */ }
 const weatherData = new Array(CITIES.length).fill(undefined); // undefined=載入中, null=失敗
 let weatherInitialLoadDone = false;
 // 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
@@ -36,17 +64,21 @@ function renderTabs() {
         const icon = data && data.current ? getWeatherIcon(data.current.weather_code) : 'fa-cloud';
         const active = i === selectedIndex;
         return `<button type="button" role="tab" aria-selected="${active}"
-            class="weather-tab${active ? ' weather-tab-active' : ''}"
+            class="weather-tab${active ? ' weather-tab-active' : ''}" style="--city-accent:${city.accent}"
             onclick="selectCity(${i})">
             <span class="weather-tab-name">${city.name}</span>
             <span class="weather-tab-temp"><i class="fas ${icon}"></i> ${temp}</span>
+            ${i === todayCityIndex ? '<span class="weather-today-badge">今日所在</span>' : ''}
         </button>`;
     }).join('');
 }
 
 function selectCity(i) {
     selectedIndex = i;
-    try { localStorage.setItem('weatherCityIndex', String(i)); } catch (e) { /* 忽略 */ }
+    try {
+        localStorage.setItem('weatherCityIndex', String(i));
+        sessionStorage.setItem('weatherManualSelect', '1');
+    } catch (e) { /* 忽略 */ }
     renderTabs();
     renderDetail();
 }
@@ -96,7 +128,7 @@ async function fetchWeather() {
 
 function renderCity(city, data) {
     if (!data || !data.current) {
-        return `<section class="coastal-gradient text-white rounded-[2.5rem] p-6 shadow-xl">
+        return `<section class="weather-detail wx-cloudy text-white rounded-[2.5rem] p-6 shadow-xl">
             <h2 class="text-2xl font-black mb-2">${city.name}</h2>
             <p class="text-sky-100 font-medium mb-4">天氣資料暫時抓不到，<br>請檢查網路後再試一次。</p>
             <button type="button" class="loading-retry-btn" onclick="retryWeather()">重新載入天氣</button>
@@ -134,7 +166,7 @@ function renderCity(city, data) {
     }).join('');
 
     return `
-    <section class="coastal-gradient text-white rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden">
+    <section class="weather-detail ${getWeatherThemeClass(cur.weather_code)} text-white rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden">
         <div class="flex items-start justify-between gap-4 mb-1">
             <div>
                 <h2 class="text-2xl font-black">${city.name}</h2>
@@ -152,6 +184,16 @@ function renderCity(city, data) {
             <div class="pt-2">${dailyHtml}</div>
         </div>
     </section>`;
+}
+
+// 依天氣狀況給詳情卡不同色調：晴暖金、陰灰藍、雨藍、雪白、霧灰、雷雨紫
+function getWeatherThemeClass(code) {
+    if ([0, 1].includes(code)) return 'wx-sunny';
+    if ([2, 3].includes(code)) return 'wx-cloudy';
+    if ([45, 48].includes(code)) return 'wx-fog';
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'wx-snow';
+    if ([95, 96, 99].includes(code)) return 'wx-storm';
+    return 'wx-rain';
 }
 
 function getWmoWeatherDesc(code) {
