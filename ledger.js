@@ -57,9 +57,9 @@ function entryTwd(item) {
 
 function renderFx() {
     const display = document.getElementById('fx-display');
-    if (display) display.innerText = `匯率 CNY : ${fxRate}`;
+    if (display) display.innerText = `CNY: ${Number(fxRate).toFixed(2)}`;
     const note = document.getElementById('fx-note');
-    if (note) note.innerText = fxManual ? '手動匯率（點匯率可修改）' : '即時匯率（點匯率可手動修改）';
+    if (note) note.innerText = fxManual ? '手動（點按可修改）' : '即時（點按可手動修改）';
 }
 
 async function fetchLiveFx() {
@@ -171,13 +171,13 @@ function renderDaySelector() {
     if (!selector) return;
     const allDates = [...new Set([...Object.keys(TRIP_DATES), ...expenses.map(i => i.date)])].sort();
     let html = `
-        <button onclick="setFilterDate('all')" class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
+        <button onclick="setFilterDate('all')" class="ledger-day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[88px] font-bold text-center ${activeFilterDate === 'all' ? 'active-day' : ''}" data-date="all">
             <span class="block text-[14px] opacity-50 uppercase mb-1">ALL</span>全部
         </button>`;
     allDates.forEach(date => {
         const parts = date.split('-');
         html += `
-            <button onclick="setFilterDate('${date}')" class="ledger-day-btn snap-center flex-shrink-0 px-6 py-4 rounded-3xl bg-white shadow-sm border border-slate-100 min-w-[90px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
+            <button onclick="setFilterDate('${date}')" class="ledger-day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[88px] font-bold text-center ${activeFilterDate === date ? 'active-day' : ''}" data-date="${date}">
                 <span class="block text-[14px] opacity-50 uppercase mb-1">${TRIP_DATES[date] || 'EXTRA'}</span>${parseInt(parts[1])}/${parseInt(parts[2])}
             </button>`;
     });

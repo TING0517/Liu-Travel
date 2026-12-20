@@ -51,7 +51,7 @@ function renderDaySelector() {
     for (let i = 1; i <= tripDaysCount(); i++) {
         const d = dateOfDay(i);
         html += `<button onclick="switchDay(${i})" data-day="${i}"
-            class="day-btn snap-center flex-shrink-0 px-6 py-4 rounded-[1.8rem] bg-white shadow-sm border border-slate-100 min-w-[100px] font-bold text-center ${i === currentDay ? 'active-day' : ''}">
+            class="day-btn snap-center flex-shrink-0 px-5 py-3 rounded-full bg-white shadow-sm border border-slate-100 min-w-[92px] font-bold text-center ${i === currentDay ? 'active-day' : ''}">
             <span class="block text-[12px] opacity-50 uppercase mb-1">D${i}</span>${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}
         </button>`;
     }

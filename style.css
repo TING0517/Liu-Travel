@@ -120,16 +120,33 @@ h4 {
 }
 
 /* Day Selector Buttons */
-.day-btn {
+.day-btn, .ledger-day-btn {
+    border-radius: 999px !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 底部彈窗：可捲動、避開 iPhone 安全區，按鈕黏底可點 */
+.modal-sheet {
+    max-height: 92dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)) !important;
+}
+.modal-actions {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    padding-top: 0.75rem;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 1;
 }
 
 .active-day {
     background-color: var(--sea-blue) !important;
     color: white !important;
     border-color: var(--sea-blue) !important;
-    transform: scale(1.05);
-    box-shadow: 0 8px 32px 0 rgba(0, 119, 182, 0.3);
+    box-shadow: 0 8px 24px 0 rgba(0, 119, 182, 0.3);
 }
 
 .active-day span {

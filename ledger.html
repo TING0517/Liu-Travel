@@ -150,22 +150,22 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 mt-4">
-                <button onclick="changeFxRate()" id="fx-display" class="fx-btn">匯率 CNY : 4.94</button>
+                <button onclick="changeFxRate()" id="fx-display" class="fx-btn">CNY: 4.94</button>
                 <span id="fx-note" class="text-xs text-sky-100"></span>
             </div>
         </div>
     </header>
 
     <main class="px-5 -mt-6 relative z-20">
-        <div id="day-selector" class="flex overflow-x-auto gap-3 pb-4 hide-scrollbar snap-x"></div>
+        <div id="day-selector" class="flex overflow-x-auto gap-3 px-1 pt-2 pb-4 hide-scrollbar snap-x"></div>
         <button onclick="openModal()" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all mb-5"><i class="fas fa-plus mr-1"></i> 新增支出</button>
         <div id="expense-container"></div>
     </main>
 
     <!-- New/Edit Modal -->
-    <div id="expense-modal" class="fixed inset-0 z-[60] hidden">
+    <div id="expense-modal" class="fixed inset-0 z-[1100] hidden">
         <div class="modal-backdrop absolute inset-0" onclick="closeModal()"></div>
-        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2.5rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full"
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2.5rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full"
             id="modal-content">
             <div class="flex justify-between items-center mb-8">
                 <h3 id="modal-title" class="text-2xl font-black text-slate-800">新增支出項目</h3>
@@ -218,7 +218,7 @@
                     <input type="text" id="entry-remark" class="form-input" placeholder="想記點什麼...">
                 </div>
 
-                <div class="pt-4 flex flex-col gap-3">
+                <div class="modal-actions pt-4 flex flex-col gap-3">
                     <button type="submit"
                         class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg shadow-sky-600/30 active:scale-95 transition-all">
                         儲存支出

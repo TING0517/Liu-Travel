@@ -107,15 +107,15 @@
     </main>
     <div id="trip-modal" class="fixed inset-0 z-[1100] hidden">
         <div class="absolute inset-0 modal-backdrop" onclick="closeTripModal()"></div>
-        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 max-h-[90vh] overflow-y-auto">
-            <h3 class="text-xl font-black mb-4">新增旅程</h3>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6">
+            <h3 id="trip-modal-title" class="text-xl font-black mb-4">新增旅程</h3>
             <form id="trip-form" class="space-y-3">
-                <input id="trip-name-input" class="form-input" placeholder="旅程名稱（例：2028夏威夷度假）" required>
+                <input id="trip-name-input" class="form-input" placeholder="旅程名稱" required>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="text-sm font-bold text-slate-500">開始日期<input id="trip-start" type="date" class="form-input mt-1" required></label>
                     <label class="text-sm font-bold text-slate-500">結束日期<input id="trip-end" type="date" class="form-input mt-1" required></label>
                 </div>
-                <input id="trip-destination" class="form-input" placeholder="目的地（例：夏威夷）">
+                <input id="trip-destination" class="form-input" placeholder="目的地">
                 <label class="text-sm font-bold text-slate-500 block">主要外幣
                     <select id="trip-currency" class="form-input mt-1">
                         <option value="CNY">人民幣 CNY</option>
@@ -126,11 +126,10 @@
                         <option value="TWD">台幣 TWD</option>
                     </select>
                 </label>
-                <input id="trip-cover" class="form-input" placeholder="封面圖網址（選填）">
-                <label class="flex items-center gap-2 font-bold text-slate-600"><input id="trip-set-current" type="checkbox" checked> 新增後設為進行中旅程</label>
-                <div class="flex gap-3 pt-2">
+                <label id="trip-set-current-row" class="flex items-center gap-2 font-bold text-slate-600"><input id="trip-set-current" type="checkbox" checked> 新增後設為進行中旅程</label>
+                <div class="modal-actions flex gap-3 pt-2">
                     <button type="button" onclick="closeTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
-                    <button type="submit" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-2xl">新增旅程</button>
+                    <button type="submit" id="trip-submit-btn" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-2xl">新增旅程</button>
                 </div>
             </form>
         </div>
@@ -191,7 +190,7 @@
                                 `<button disabled class="flex-1 bg-emerald-50 text-emerald-700 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
                                 `<button onclick="handleSetCurrent('${t.id}')" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
-                            ${customIds.has(t.id)?`<button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-5 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash"></i></button>`:''}
+                            ${customIds.has(t.id)?`<button onclick="handleEditTrip('${t.id}')" class="bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button><button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
                         </div>
                     </div>
                 </div>`).join('');
@@ -209,10 +208,33 @@
             saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
             if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
             renderTrips();
-            try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(e){console.error(e);}
+            try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(e){console.error(e);alert('旅程已從這台裝置刪除，但雲端同步失敗：Firebase 規則尚未開放 app_trips 寫入，其他裝置可能還看得到。');}
         };
 
-        window.openTripModal=()=>document.getElementById('trip-modal').classList.remove('hidden');
+        let editingTripId=null;
+        window.openTripModal=()=>{
+            editingTripId=null;
+            document.getElementById('trip-form').reset();
+            document.getElementById('trip-modal-title').innerText='新增旅程';
+            document.getElementById('trip-submit-btn').innerText='新增旅程';
+            document.getElementById('trip-set-current-row').classList.remove('hidden');
+            document.getElementById('trip-set-current').checked=true;
+            document.getElementById('trip-modal').classList.remove('hidden');
+        };
+        window.handleEditTrip=(id)=>{
+            const t=getCustomTrips().find(x=>x.id===id);
+            if(!t)return;
+            editingTripId=id;
+            document.getElementById('trip-name-input').value=t.name||'';
+            document.getElementById('trip-start').value=t.startDate||'';
+            document.getElementById('trip-end').value=t.endDate||'';
+            document.getElementById('trip-destination').value=t.destination||'';
+            document.getElementById('trip-currency').value=t.currency||'CNY';
+            document.getElementById('trip-modal-title').innerText='修改旅程';
+            document.getElementById('trip-submit-btn').innerText='儲存修改';
+            document.getElementById('trip-set-current-row').classList.add('hidden');
+            document.getElementById('trip-modal').classList.remove('hidden');
+        };
         window.closeTripModal=()=>document.getElementById('trip-modal').classList.add('hidden');
 
         async function syncTripsFromCloud(){
@@ -237,16 +259,23 @@
             const endDate=document.getElementById('trip-end').value;
             if(!name||!startDate||!endDate)return;
             if(endDate<startDate){alert('結束日期不能早於開始日期');return;}
-            const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
-            const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
-            const trip={id,name,startDate,endDate,
-                destination:document.getElementById('trip-destination').value.trim(),
-                currency:document.getElementById('trip-currency').value,
-                coverImg:document.getElementById('trip-cover').value.trim(),
-                primaryColor:'#0E6B5C',secondaryColor:'#D9EAD3',accentColor:'#C0392B',
-                fxRate:1,fxOperator:'multiply',icon:'fa-suitcase',flights:[]};
-            saveCustomTrips([trip,...getCustomTrips()]);
-            if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
+            const destination=document.getElementById('trip-destination').value.trim();
+            const currency=document.getElementById('trip-currency').value;
+            let trip;
+            if(editingTripId){
+                const existing=getCustomTrips().find(t=>t.id===editingTripId)||{};
+                trip={...existing,id:editingTripId,name,startDate,endDate,destination,currency};
+                saveCustomTrips(getCustomTrips().map(t=>t.id===editingTripId?trip:t));
+            }else{
+                const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+                const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
+                trip={id,name,startDate,endDate,destination,currency,coverImg:'',
+                    primaryColor:'#0E6B5C',secondaryColor:'#D9EAD3',accentColor:'#C0392B',
+                    fxRate:1,fxOperator:'multiply',icon:'fa-suitcase',flights:[]};
+                saveCustomTrips([trip,...getCustomTrips()]);
+                if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
+            }
+            const id=trip.id;
             window.closeTripModal();
             renderTrips();
             // 同步到 Firestore app_trips；規則未開放時友善提示（本機已儲存）
@@ -254,7 +283,7 @@
                 if(db)await setDoc(doc(db,'app_trips',id),trip);
             }catch(err){
                 console.error(err);
-                alert('旅程已存在這台裝置，但同步到雲端失敗：Firebase 規則尚未開放 app_trips 寫入。請在 Firebase 規則加上 app_trips 的讀寫權限後，其他裝置才看得到這趟旅程。');
+                alert('旅程已存在這台裝置，但同步到雲端失敗：Firebase 規則尚未開放 app_trips 寫入。請在 Firebase 規則加上 app_trips 的讀寫權限後，其他裝置才看得到這趟旅程的最新內容。');
             }
         }
 

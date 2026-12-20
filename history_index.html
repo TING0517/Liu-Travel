@@ -138,7 +138,7 @@
     <!-- 行程編輯彈窗 -->
     <div id="itinerary-modal" class="fixed inset-0 z-[1100] hidden">
         <div class="absolute inset-0 modal-backdrop" onclick="closeItineraryModal()"></div>
-        <div id="itinerary-modal-content" class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 max-h-[90vh] overflow-y-auto transition-transform duration-300 translate-y-full">
+        <div id="itinerary-modal-content" class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 transition-transform duration-300 translate-y-full">
             <h3 id="itinerary-modal-title" class="text-xl font-black mb-4">新增行程項目</h3>
             <form id="itinerary-form" class="space-y-3">
                 <input type="hidden" id="event-id">
@@ -157,7 +157,7 @@
                 </div>
                 <textarea id="event-remark" class="form-input" rows="2" placeholder="備註（選填）"></textarea>
                 <label class="flex items-center gap-2 font-bold text-slate-600"><input id="event-highlight" type="checkbox"> 重要行程（highlight）</label>
-                <div class="flex gap-3 pt-2">
+                <div class="modal-actions flex gap-3 pt-2">
                     <button type="button" id="event-delete-btn" onclick="deleteItineraryItem()" class="hidden bg-red-50 text-red-500 font-black px-5 py-3 rounded-2xl">刪除</button>
                     <button type="button" onclick="closeItineraryModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
                     <button type="submit" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-2xl">儲存</button>

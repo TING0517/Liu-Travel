@@ -51,7 +51,7 @@ async function fetchLiveRates() {
 
 function renderFxInfo() {
     const fxDisplay = document.getElementById('fx-rate-display');
-    if (fxDisplay) fxDisplay.innerText = `匯率 ${activeCurrency} : ${currentRate(activeCurrency)}`;
+    if (fxDisplay) fxDisplay.innerText = `匯率 ${activeCurrency} : ${Number(currentRate(activeCurrency)).toFixed(2)}`;
     const note = document.getElementById('fx-rate-note');
     if (note) {
         note.innerText = isManual(activeCurrency)

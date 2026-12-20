@@ -56,7 +56,7 @@ async function fetchSettings() {
     const op = currentTrip.fxOperator;
 
     // 顯示方式統一為 匯率 {幣別} : {數值}
-    document.getElementById('fx-display').innerText = `匯率 ${tripCurrency} : ${fxRate}`;
+    document.getElementById('fx-display').innerText = `匯率 ${tripCurrency} : ${Number(fxRate).toFixed(2)}`;
 }
 
 async function fetchExpenses() {

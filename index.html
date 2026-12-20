@@ -80,7 +80,7 @@
     </header>
 
     <main id="main-content" class="px-4 mt-6">
-        <div id="day-selector" class="flex overflow-x-auto gap-3 pb-4 hide-scrollbar snap-x"></div>
+        <div id="day-selector" class="flex overflow-x-auto gap-3 px-1 pt-2 pb-4 hide-scrollbar snap-x"></div>
         <div class="flex items-center justify-between mb-4 mt-2">
             <h2 class="text-xl font-black text-slate-800">D<span id="current-day-label">1</span> 行程</h2>
             <button id="btn-add-event" class="bg-sky-600 text-white px-5 py-2.5 rounded-2xl font-black shadow-lg active:scale-95 transition-all"><i class="fas fa-plus mr-1"></i> 新增行程</button>
@@ -114,9 +114,9 @@
     </nav>
 
     <!-- Itinerary Edit Modal -->
-    <div id="itinerary-modal" class="fixed inset-0 z-[60] hidden">
+    <div id="itinerary-modal" class="fixed inset-0 z-[1100] hidden">
         <div class="modal-backdrop absolute inset-0" onclick="closeItineraryModal()"></div>
-        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[3rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full"
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[3rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full"
             id="itinerary-modal-content">
             <div class="flex justify-between items-center mb-8">
                 <h3 id="itinerary-modal-title" class="text-2xl font-black text-slate-800">編輯行程</h3>
@@ -167,7 +167,7 @@
                     <label class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">備註</label>
                     <input type="text" id="event-remark" class="form-input" placeholder="備註（可選）">
                 </div>
-                <div class="pt-6 flex flex-col gap-3">
+                <div class="modal-actions pt-6 flex flex-col gap-3">
                     <button type="submit"
                         class="w-full bg-slate-800 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存行程</button>
                     <button type="button" id="event-delete-btn" onclick="deleteItineraryItem()"
