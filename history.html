@@ -151,6 +151,27 @@
         </div>
     </div>
 
+
+    <!-- 刪除旅程密碼確認 -->
+    <div id="delete-trip-modal" class="fixed inset-0 z-[1200] hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="closeDeleteTripModal()"></div>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6">
+            <h3 class="text-xl font-black mb-2">刪除旅程</h3>
+            <p id="delete-trip-desc" class="text-slate-500 font-bold mb-4"></p>
+            <form id="delete-trip-form" class="space-y-3">
+                <label class="text-sm font-bold text-slate-500 block">請輸入刪除密碼
+                    <input id="delete-trip-password" type="password" inputmode="numeric" autocomplete="off"
+                        class="form-input mt-1" placeholder="輸入密碼">
+                </label>
+                <p id="delete-trip-error" class="hidden text-red-500 font-bold text-sm">密碼錯誤，未刪除旅程。</p>
+                <div class="modal-actions flex gap-3 pt-2">
+                    <button type="button" onclick="closeDeleteTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
+                    <button type="submit" class="flex-1 bg-red-500 text-white font-black py-3 rounded-2xl">確認刪除</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Bottom Navigation (Shared) -->
     <nav id="bottom-nav-container"></nav>
 
@@ -183,7 +204,7 @@
 
         function renderTrips(){
             const currentId=getCurrentTripId();
-            const customIds=new Set(getCustomTrips().map(t=>t.id));
+            const builtinIds=new Set(trips.map(t=>t.id));
             document.getElementById('trips-container').innerHTML=getAllTrips().map(t=>`
                 <div class="trip-card group overflow-hidden">
                     <div class="h-52 relative">
@@ -209,7 +230,7 @@
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
                                 `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
-                            ${customIds.has(t.id)?`<button onclick="handleEditTrip('${t.id}')" class="bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button><button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
+                            ${!builtinIds.has(t.id)?`<button onclick="handleEditTrip('${t.id}')" class="bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button><button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
                         </div>
                     </div>
                 </div>`).join('');
@@ -223,14 +244,46 @@
             renderTrips();
             alert('已設為進行中旅程，首頁／記帳／天氣會切換到這趟旅程。');
         };
-        window.handleDeleteTrip=async(id)=>{
-            if(!confirm('確定要刪除這趟旅程嗎？（行程與記帳資料不會自動刪除）'))return;
+        // 刪除保護：需輸入正確密碼才刪除（程式只存密碼雜湊，介面不顯示密碼）
+        const DELETE_PASSWORD_HASH='5c5da0adb40a083b2f9b38cf7830b143aff6ed436d940fa5fbdfaa65613b3444';
+        async function sha256Hex(text){
+            const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+            return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+        }
+        // 已刪除旅程墓碑：雲端刪除未同步成功前，不讓同步把旅程加回來
+        function getDeletedTripIds(){try{return JSON.parse(localStorage.getItem('deletedTripIds')||'[]');}catch(e){return[];}}
+        function addDeletedTripId(id){const l=getDeletedTripIds();if(!l.includes(id)){l.push(id);localStorage.setItem('deletedTripIds',JSON.stringify(l));}}
+
+        let deletingTripId=null;
+        window.handleDeleteTrip=(id)=>{
+            const t=getAllTrips().find(x=>x.id===id);
+            if(!t||trips.some(x=>x.id===id))return; // 內建旅程不可刪除
+            deletingTripId=id;
+            document.getElementById('delete-trip-desc').innerText=`確定要刪除「${t.name}」嗎？行程與記帳資料不會自動刪除。`;
+            document.getElementById('delete-trip-password').value='';
+            document.getElementById('delete-trip-error').classList.add('hidden');
+            document.getElementById('delete-trip-modal').classList.remove('hidden');
+            setTimeout(()=>document.getElementById('delete-trip-password').focus(),50);
+        };
+        window.closeDeleteTripModal=()=>{deletingTripId=null;document.getElementById('delete-trip-modal').classList.add('hidden');};
+        async function handleDeleteTripSubmit(e){
+            e.preventDefault();
+            if(!deletingTripId)return;
+            const input=document.getElementById('delete-trip-password').value.trim();
+            if(await sha256Hex(input)!==DELETE_PASSWORD_HASH){
+                document.getElementById('delete-trip-error').classList.remove('hidden');
+                document.getElementById('delete-trip-password').select();
+                return;
+            }
+            const id=deletingTripId;
+            window.closeDeleteTripModal();
+            addDeletedTripId(id);
             saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
             if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
             applyTheme(getCurrentTripId());
             renderTrips();
-            try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(e){console.error(e);alert('旅程已從這台裝置刪除，但雲端同步失敗：Firebase 規則尚未開放 app_trips 寫入，其他裝置可能還看得到。');}
-        };
+            try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(err){console.error(err);alert('旅程已從這台裝置刪除，但雲端同步失敗：Firebase 規則尚未開放 app_trips 寫入，其他裝置可能還看得到。');}
+        }
 
         let editingTripId=null;
         window.openTripModal=()=>{
@@ -243,7 +296,7 @@
             document.getElementById('trip-modal').classList.remove('hidden');
         };
         window.handleEditTrip=(id)=>{
-            const t=getCustomTrips().find(x=>x.id===id);
+            const t=getAllTrips().find(x=>x.id===id);
             if(!t)return;
             editingTripId=id;
             document.getElementById('trip-name-input').value=t.name||'';
@@ -262,14 +315,16 @@
             if(!db)return;
             try{
                 const snap=await getDocs(collection(db,'app_trips'));
-                const cloud=snap.docs.map(d=>({id:d.id,...d.data()}));
-                if(cloud.length){
-                    const local=getCustomTrips();
-                    const merged=[...cloud];
-                    local.forEach(t=>{if(!merged.some(x=>x.id===t.id))merged.push(t);});
-                    saveCustomTrips(merged);
-                    renderTrips();
-                }
+                const deleted=new Set(getDeletedTripIds());
+                const cloud=snap.docs.map(d=>({id:d.id,...d.data()})).filter(t=>!deleted.has(t.id));
+                const local=getCustomTrips().filter(t=>!deleted.has(t.id));
+                const byId=new Map();
+                [...cloud,...local].forEach(t=>{
+                    const prev=byId.get(t.id);
+                    if(!prev||(t.updatedAt||0)>=(prev.updatedAt||0))byId.set(t.id,t);
+                });
+                const merged=[...byId.values()];
+                if(JSON.stringify(merged)!==JSON.stringify(local)){saveCustomTrips(merged);renderTrips();}
             }catch(e){console.error('app_trips 讀取失敗',e);}
         }
 
@@ -284,16 +339,17 @@
             const currency=document.getElementById('trip-currency').value;
             let trip;
             if(editingTripId){
-                const existing=getCustomTrips().find(t=>t.id===editingTripId)||{};
-                trip={...existing,id:editingTripId,name,startDate,endDate,destination,currency};
-                saveCustomTrips(getCustomTrips().map(t=>t.id===editingTripId?trip:t));
+                const existing=getAllTrips().find(t=>t.id===editingTripId)||{};
+                trip={...existing,id:editingTripId,name,startDate,endDate,destination,currency,updatedAt:Date.now()};
+                const list=getCustomTrips();
+                saveCustomTrips(list.some(t=>t.id===editingTripId)?list.map(t=>t.id===editingTripId?trip:t):[trip,...list]);
             }else{
                 const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
                 const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
                 const th=resolveTheme({name,destination,currency});
                 trip={id,name,startDate,endDate,destination,currency,coverImg:'',
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
-                    fxRate:1,fxOperator:'multiply',icon:th.icon,flights:[]};
+                    fxRate:1,fxOperator:'multiply',icon:th.icon,flights:[],updatedAt:Date.now()};
                 saveCustomTrips([trip,...getCustomTrips()]);
                 if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
             }
@@ -314,6 +370,7 @@
             renderNav();renderTrips();hideLoading();
             document.getElementById('btn-add-trip')?.addEventListener('click',window.openTripModal);
             document.getElementById('trip-form')?.addEventListener('submit',handleAddTrip);
+            document.getElementById('delete-trip-form')?.addEventListener('submit',handleDeleteTripSubmit);
             syncTripsFromCloud();
         };
     </script>

@@ -215,9 +215,19 @@ export function resolveTheme(trip) {
     return THEMES.neutral;
 }
 
-// 地圖/美食連結：中國用高德＋大眾點評，其他國家用 Google Maps＋Google 食記搜尋
+// 地圖/美食連結：中國用高德＋大眾點評、韓國用 Naver Map＋Naver 搜尋、
+// 日本與其他國家用 Google Maps＋Google 食記搜尋
 export function getMapLinks(trip) {
-    if (resolveCountry(trip) === 'china') {
+    const country = resolveCountry(trip);
+    if (country === 'korea') {
+        return {
+            mapLabel: 'Naver 地圖',
+            foodLabel: 'Naver 美食',
+            mapUrl: q => `https://map.naver.com/p/search/${encodeURIComponent(q)}`,
+            foodUrl: q => `https://m.search.naver.com/search.naver?query=${encodeURIComponent(q)}`
+        };
+    }
+    if (country === 'china') {
         return {
             mapLabel: '高德地圖',
             foodLabel: '大眾點評',
