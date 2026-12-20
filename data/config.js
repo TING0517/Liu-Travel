@@ -15,6 +15,23 @@ export const trips = [
         fxRate: 4.94,
         fxOperator: 'multiply',
         icon: 'fa-fan',
+        country: 'china',
+        timezone: 'Asia/Shanghai',
+        weatherCities: [
+            { name: '杭州西湖', lat: 30.2431, lng: 120.1505 },
+            { name: '烏鎮', lat: 30.745, lng: 120.491 },
+            { name: '蘇州市', lat: 31.2989, lng: 120.5853 },
+            { name: '上海市', lat: 31.2304, lng: 121.4737 }
+        ],
+        // 依旅遊日期自動切城市：1/30 杭州、1/31 烏鎮（一日遊）、2/1 杭州、
+        // 2/2 蘇州（白天靈隱寺、傍晚抵蘇州，以當晚住宿城市為準）、2/3 蘇州、2/4–2/7 上海
+        weatherSchedule: [
+            { from: '2027-01-30', to: '2027-01-30', city: 0 },
+            { from: '2027-01-31', to: '2027-01-31', city: 1 },
+            { from: '2027-02-01', to: '2027-02-01', city: 0 },
+            { from: '2027-02-02', to: '2027-02-03', city: 2 },
+            { from: '2027-02-04', to: '2027-02-07', city: 3 }
+        ],
         flights: []
     },
     {
@@ -23,6 +40,16 @@ export const trips = [
         startDate: '2026-03-29',
         endDate: '2026-04-04',
         coverImg: './img/鎮海櫻花.jpg',
+        theme: 'coast',
+        destination: '釜山・鎮海・大邱・慶州',
+        country: 'korea',
+        timezone: 'Asia/Seoul',
+        weatherCities: [
+            { name: '釜山', lat: 35.1796, lng: 129.0756 },
+            { name: '鎮海', lat: 35.1576, lng: 128.6599 },
+            { name: '大邱', lat: 35.8714, lng: 128.6014 },
+            { name: '慶州', lat: 35.8562, lng: 129.2247 }
+        ],
         primaryColor: '#0077B6', // 海岸藍
         secondaryColor: '#90E0EF',
         accentColor: '#FFB7C5',   // 櫻花粉
@@ -41,6 +68,14 @@ export const trips = [
         startDate: '2025-12-04',
         endDate: '2025-12-09',
         coverImg: './img/京都.jpg',
+        theme: 'sakura', destination: '京都・大阪・奈良・神戶', country: 'japan',
+        currency: 'JPY', fxRate: 0.21, fxOperator: 'multiply', icon: 'fa-torii-gate', timezone: 'Asia/Tokyo',
+        weatherCities: [
+            { name: '京都', lat: 35.0116, lng: 135.7681 },
+            { name: '大阪', lat: 34.6937, lng: 135.5023 },
+            { name: '奈良', lat: 34.6851, lng: 135.8048 },
+            { name: '神戶', lat: 34.6901, lng: 135.1956 }
+        ],
         pdfUrl: './pdf/2025京都、大阪旅遊手冊.pdf'
     },
     {
@@ -49,6 +84,14 @@ export const trips = [
         startDate: '2025-04-04',
         endDate: '2025-04-09',
         coverImg: './img/首爾櫻花.jpg',
+        theme: 'coast', destination: '首爾・仁川・水原・江陵', country: 'korea',
+        currency: 'KRW', fxRate: 46, fxOperator: 'divide', icon: 'fa-ship', timezone: 'Asia/Seoul',
+        weatherCities: [
+            { name: '首爾', lat: 37.5665, lng: 126.978 },
+            { name: '仁川', lat: 37.4563, lng: 126.7052 },
+            { name: '水原', lat: 37.2636, lng: 127.0286 },
+            { name: '江陵', lat: 37.7519, lng: 128.8761 }
+        ],
         pdfUrl: './pdf/2025首爾旅遊手冊.pdf'
     },
     {
@@ -57,6 +100,14 @@ export const trips = [
         startDate: '2024-08-28',
         endDate: '2024-09-02',
         coverImg: './img/名古屋.jpg',
+        theme: 'sakura', destination: '名古屋・大阪・京都・神戶', country: 'japan',
+        currency: 'JPY', fxRate: 0.21, fxOperator: 'multiply', icon: 'fa-torii-gate', timezone: 'Asia/Tokyo',
+        weatherCities: [
+            { name: '名古屋', lat: 35.1815, lng: 136.9066 },
+            { name: '大阪', lat: 34.6937, lng: 135.5023 },
+            { name: '京都', lat: 35.0116, lng: 135.7681 },
+            { name: '神戶', lat: 34.6901, lng: 135.1956 }
+        ],
         pdfUrl: './pdf/2024日本名古屋、大阪旅遊手冊.pdf'
     },
     {
@@ -65,6 +116,14 @@ export const trips = [
         startDate: '2023-09-06',
         endDate: '2023-09-12',
         coverImg: './img/大阪.jpg',
+        theme: 'sakura', destination: '大阪・京都・奈良・神戶', country: 'japan',
+        currency: 'JPY', fxRate: 0.21, fxOperator: 'multiply', icon: 'fa-torii-gate', timezone: 'Asia/Tokyo',
+        weatherCities: [
+            { name: '大阪', lat: 34.6937, lng: 135.5023 },
+            { name: '京都', lat: 35.0116, lng: 135.7681 },
+            { name: '奈良', lat: 34.6851, lng: 135.8048 },
+            { name: '神戶', lat: 34.6901, lng: 135.1956 }
+        ],
         pdfUrl: './pdf/2023大阪旅遊手冊.pdf'
     }
 ];
@@ -90,4 +149,86 @@ export function getCurrentTripId() {
 }
 export function setCurrentTripId(id) {
     localStorage.setItem('currentTripId', id);
+}
+
+
+// ===== 主題系統：依進行中旅程切換 =====
+// jiangnan=江南春節（青綠朱紅、燈籠梅花水波）；coast=海岸藍海浪；
+// sakura=櫻花粉/靛藍日式；neutral=中性藍（判斷不出目的地時）
+export const THEMES = {
+    jiangnan: {
+        id: 'jiangnan', label: '江南春節風',
+        primary: '#0E6B5C', deep: '#0A3D34', secondary: '#B7D3C5', accent: '#C0392B',
+        icon: 'fa-fan', loader: 'lantern',
+        loadingSub: '燈籠點亮中，馬上出發',
+        weatherLoadingText: '正在看江南的天空…'
+    },
+    coast: {
+        id: 'coast', label: '海岸藍海浪風',
+        primary: '#0077B6', deep: '#03045E', secondary: '#90E0EF', accent: '#FF8FAB',
+        icon: 'fa-ship', loader: 'wave',
+        loadingSub: '海浪拍岸中，馬上出發',
+        weatherLoadingText: '正在看海邊的天空…'
+    },
+    sakura: {
+        id: 'sakura', label: '櫻花靛藍日式風',
+        primary: '#3D4E8F', deep: '#232C52', secondary: '#F3C6D3', accent: '#E56B8C',
+        icon: 'fa-torii-gate', loader: 'sakura',
+        loadingSub: '櫻花飄落中，馬上出發',
+        weatherLoadingText: '正在看櫻花樹下的天空…'
+    },
+    neutral: {
+        id: 'neutral', label: '中性藍旅行風',
+        primary: '#2563EB', deep: '#1E3A5F', secondary: '#BFDBFE', accent: '#F59E0B',
+        icon: 'fa-plane', loader: 'plane',
+        loadingSub: '行李打包中，馬上出發',
+        weatherLoadingText: '正在看目的地的天空…'
+    }
+};
+
+const CHINA_KEYWORDS = ['中國', '杭州', '烏鎮', '蘇州', '上海', '北京', '廣州', '深圳', '成都', '重慶', '西安', '南京', '廈門', '青島', '大連', '哈爾濱', '昆明', '桂林', '張家界', '黃山', '西湖', '江南'];
+const KOREA_KEYWORDS = ['韓國', '釜山', '首爾', '濟州', '大邱', '仁川', '慶州', '鎮海', '江陵', '水原', '全州'];
+const JAPAN_KEYWORDS = ['日本', '東京', '大阪', '京都', '名古屋', '北海道', '沖繩', '福岡', '神戶', '奈良', '橫濱', '札幌', '仙台', '廣島', '九州', '關西', '關東'];
+
+// 依旅程判斷國家：country 欄位優先，其次幣別，再看名稱/目的地關鍵字
+export function resolveCountry(trip) {
+    if (!trip) return '';
+    if (trip.country) return trip.country;
+    const text = `${trip.name || ''} ${trip.destination || ''}`;
+    if (CHINA_KEYWORDS.some(k => text.includes(k))) return 'china';
+    if (KOREA_KEYWORDS.some(k => text.includes(k))) return 'korea';
+    if (JAPAN_KEYWORDS.some(k => text.includes(k))) return 'japan';
+    const cur = trip.currency || trip.mainCurrency;
+    if (cur === 'CNY') return 'china';
+    if (cur === 'KRW') return 'korea';
+    if (cur === 'JPY') return 'japan';
+    return '';
+}
+
+// 依旅程判斷主題：theme 欄位優先，其次國家/幣別，判斷不出用中性藍
+export function resolveTheme(trip) {
+    if (trip && trip.theme && THEMES[trip.theme]) return THEMES[trip.theme];
+    const country = resolveCountry(trip);
+    if (country === 'china') return THEMES.jiangnan;
+    if (country === 'korea') return THEMES.coast;
+    if (country === 'japan') return THEMES.sakura;
+    return THEMES.neutral;
+}
+
+// 地圖/美食連結：中國用高德＋大眾點評，其他國家用 Google Maps＋Google 食記搜尋
+export function getMapLinks(trip) {
+    if (resolveCountry(trip) === 'china') {
+        return {
+            mapLabel: '高德地圖',
+            foodLabel: '大眾點評',
+            mapUrl: q => `https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`,
+            foodUrl: q => `https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`
+        };
+    }
+    return {
+        mapLabel: 'Google 地圖',
+        foodLabel: '食記推薦',
+        mapUrl: q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
+        foodUrl: q => `https://www.google.com/search?q=${encodeURIComponent(q + ' 食記推薦')}`
+    };
 }

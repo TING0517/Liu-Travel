@@ -790,3 +790,246 @@ body.theme-jiangnan .waves-svg .parallax > use:nth-child(4) { fill: #f7f1de; }
     .header-lantern,
     .parallax > use { animation: none !important; }
 }
+
+/* ===== 主題依進行中旅程切換：配色變數層（覆蓋上方寫死色）===== */
+body.theme-jiangnan {
+    --bg-1:#fdf8ee; --bg-2:#f3ecd9; --bg-3:#e6efe4;
+    --header-grad:linear-gradient(135deg,#0a3d34 0%,#0e6b5c 55%,#2e8b74 100%);
+    --card-bg:rgba(255,253,247,.92); --card-border:rgba(14,107,92,.12);
+    --loader-bg:linear-gradient(180deg,#fdf8ee 0%,#f3ecd9 55%,#e6efe4 100%);
+    --loader-text:#0e6b5c; --loader-sub:#8a7f63;
+    --wave-1:rgba(230,239,228,.45); --wave-2:rgba(243,236,217,.55); --wave-3:rgba(253,248,238,.7); --wave-4:#f7f1de;
+}
+body.theme-coast {
+    --bg-1:#f0faff; --bg-2:#e0f2fe; --bg-3:#bae6fd;
+    --header-grad:linear-gradient(135deg,#03045e 0%,#0077b6 50%,#00b4d8 100%);
+    --card-bg:rgba(255,255,255,.86); --card-border:rgba(0,119,182,.12);
+    --loader-bg:linear-gradient(180deg,#eaf7ff 0%,#d6f0fd 55%,#bde6fb 100%);
+    --loader-text:#0077b6; --loader-sub:#5b8aa6;
+    --wave-1:rgba(186,230,253,.45); --wave-2:rgba(224,242,254,.6); --wave-3:rgba(240,250,255,.75); --wave-4:#f0faff;
+}
+body.theme-sakura {
+    --bg-1:#fdf3f6; --bg-2:#fbe7ee; --bg-3:#e3e7f5;
+    --header-grad:linear-gradient(135deg,#232c52 0%,#3d4e8f 52%,#7a6aa8 100%);
+    --card-bg:rgba(255,251,252,.92); --card-border:rgba(61,78,143,.14);
+    --loader-bg:linear-gradient(180deg,#fdf3f6 0%,#fbe7ee 55%,#e8eaf6 100%);
+    --loader-text:#3d4e8f; --loader-sub:#9a7d8c;
+    --wave-1:rgba(243,198,211,.4); --wave-2:rgba(251,231,238,.55); --wave-3:rgba(253,243,246,.75); --wave-4:#fdf3f6;
+}
+body.theme-neutral {
+    --bg-1:#eff6ff; --bg-2:#dbeafe; --bg-3:#e2e8f0;
+    --header-grad:linear-gradient(135deg,#1e3a5f 0%,#2563eb 55%,#38bdf8 100%);
+    --card-bg:rgba(255,255,255,.9); --card-border:rgba(37,99,235,.12);
+    --loader-bg:linear-gradient(180deg,#eff6ff 0%,#dbeafe 55%,#e8eef7 100%);
+    --loader-text:#2563eb; --loader-sub:#64748b;
+    --wave-1:rgba(191,219,254,.45); --wave-2:rgba(219,234,254,.6); --wave-3:rgba(239,246,255,.75); --wave-4:#eff6ff;
+}
+body[class*="theme-"] {
+    background:linear-gradient(270deg,var(--bg-1),var(--bg-2),var(--bg-3));
+    background-size:400% 400%;
+}
+body[class*="theme-"] .coastal-gradient { background:var(--header-grad); }
+body[class*="theme-"] .glass-card {
+    background:var(--card-bg); border:1px solid var(--card-border);
+    box-shadow:0 8px 32px 0 color-mix(in srgb, var(--theme-deep) 10%, transparent);
+}
+body[class*="theme-"] .active-day {
+    background-color:var(--theme-primary) !important;
+    border-color:var(--theme-primary) !important;
+    box-shadow:0 4px 14px 0 color-mix(in srgb, var(--theme-primary) 25%, transparent);
+}
+body[class*="theme-"] .nav-item.active { color:var(--theme-primary); }
+body[class*="theme-"] .nav-home-icon {
+    background:linear-gradient(135deg,var(--theme-primary),var(--theme-deep));
+    box-shadow:0 10px 25px color-mix(in srgb, var(--theme-primary) 35%, transparent);
+}
+body[class*="theme-"] .timeline-line::before {
+    background:linear-gradient(to bottom,var(--theme-secondary),transparent);
+}
+body[class*="theme-"] input:focus,
+body[class*="theme-"] .form-input:focus {
+    border-color:var(--theme-primary);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--theme-primary) 16%, transparent);
+}
+body[class*="theme-"] .weather-tab-active {
+    background:var(--theme-primary); border-color:var(--theme-accent);
+    box-shadow:0 8px 20px color-mix(in srgb, var(--theme-primary) 35%, transparent);
+}
+body[class*="theme-"] .weather-today-pin { color:var(--theme-accent); }
+body[class*="theme-"] .weather-tab::before { background:var(--city-accent,var(--theme-primary)); }
+body[class*="theme-"] .waves-svg .parallax > use:nth-child(1){fill:var(--wave-1);}
+body[class*="theme-"] .waves-svg .parallax > use:nth-child(2){fill:var(--wave-2);}
+body[class*="theme-"] .waves-svg .parallax > use:nth-child(3){fill:var(--wave-3);}
+body[class*="theme-"] .waves-svg .parallax > use:nth-child(4){fill:var(--wave-4);}
+
+/* 主題按鈕/標籤（歷史旅程按鈕等跟著進行中旅程配色） */
+.btn-theme-primary { background:var(--theme-primary,#0077b6); color:#fff; }
+.btn-theme-primary:active { filter:brightness(.92); }
+.btn-theme-soft {
+    background:color-mix(in srgb, var(--theme-primary,#0077b6) 10%, #fff);
+    color:var(--theme-primary,#0077b6);
+}
+.badge-theme-accent { background:var(--theme-accent,#e63946); color:#fff; }
+.icon-theme { color:var(--theme-primary,#0077b6); }
+.icon-theme-accent { color:var(--theme-accent,#e63946); }
+.chip-theme {
+    background:color-mix(in srgb, var(--theme-primary,#0077b6) 9%, #fff);
+    color:var(--theme-primary,#0077b6);
+}
+.chip-theme-food {
+    background:color-mix(in srgb, var(--theme-accent,#e63946) 10%, #fff);
+    color:var(--theme-accent,#e63946);
+}
+.text-theme { color:var(--theme-primary,#0077b6) !important; }
+.bg-theme { background:var(--theme-primary,#0077b6) !important; }
+
+/* 頁首裝飾層：海岸=海泡、櫻花=花瓣、中性=星點（江南梅花瓣沿用上方） */
+body.theme-coast header.coastal-gradient::before,
+body.theme-sakura header.coastal-gradient::before,
+body.theme-neutral header.coastal-gradient::before {
+    content:''; position:absolute; inset:-60px 0 0 0; z-index:0; pointer-events:none;
+    animation:petal-fall 16s linear infinite; opacity:.5;
+}
+body.theme-coast header.coastal-gradient::before {
+    background-image:
+        radial-gradient(circle, rgba(255,255,255,.9) 0 3px, transparent 4px),
+        radial-gradient(circle, rgba(144,224,239,.85) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle, rgba(255,183,197,.65) 0 2px, transparent 3px);
+    background-size:170px 150px,240px 200px,300px 230px;
+    background-position:10px -40px,90px -90px,40px -120px;
+}
+body.theme-sakura header.coastal-gradient::before {
+    background-image:
+        radial-gradient(circle, rgba(248,187,208,.95) 0 3.5px, transparent 4.5px),
+        radial-gradient(circle, rgba(255,228,236,.9) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle, rgba(229,107,140,.6) 0 2px, transparent 3px),
+        radial-gradient(circle, rgba(248,187,208,.7) 0 2.5px, transparent 3.5px);
+    background-size:180px 160px,240px 200px,140px 130px,300px 240px;
+    background-position:10px -40px,90px -90px,150px -20px,40px -120px;
+}
+body.theme-neutral header.coastal-gradient::before {
+    background-image:
+        radial-gradient(circle, rgba(255,255,255,.9) 0 2px, transparent 3px),
+        radial-gradient(circle, rgba(191,219,254,.85) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle, rgba(245,158,11,.55) 0 2px, transparent 3px);
+    background-size:190px 170px,250px 210px,320px 240px;
+    background-position:10px -40px,90px -90px,40px -120px;
+}
+
+/* 天氣詳情卡：依主題色柔和變化，不再寫死江南色 */
+body[class*="theme-"] .wx-sunny { background:linear-gradient(150deg,var(--theme-deep) 0%,var(--theme-primary) 58%,color-mix(in srgb,var(--theme-accent) 55%,var(--theme-primary)) 140%) !important; }
+body[class*="theme-"] .wx-cloudy { background:linear-gradient(150deg,color-mix(in srgb,var(--theme-deep) 75%,#5f7a70) 0%,color-mix(in srgb,var(--theme-primary) 70%,#8aa39a) 58%,var(--theme-primary) 145%) !important; }
+body[class*="theme-"] .wx-rain { background:linear-gradient(150deg,color-mix(in srgb,var(--theme-deep) 85%,#1d4548) 0%,color-mix(in srgb,var(--theme-primary) 75%,#33666b) 58%,var(--theme-primary) 148%) !important; }
+body[class*="theme-"] .wx-fog { background:linear-gradient(150deg,color-mix(in srgb,var(--theme-deep) 60%,#7d8f83) 0%,color-mix(in srgb,var(--theme-primary) 55%,#9db3a8) 58%,var(--theme-primary) 145%) !important; }
+body[class*="theme-"] .wx-storm { background:linear-gradient(150deg,var(--theme-deep) 0%,color-mix(in srgb,var(--theme-deep) 55%,#4a4a52) 55%,color-mix(in srgb,var(--theme-accent) 45%,var(--theme-deep)) 148%) !important; }
+body[class*="theme-"] .wx-snow { background:linear-gradient(150deg,var(--bg-3) 0%,var(--bg-1) 60%,var(--theme-secondary) 135%) !important; color:var(--theme-deep) !important; }
+body[class*="theme-"] .wx-snow .text-sky-100,
+body[class*="theme-"] .wx-snow .text-sky-200,
+body[class*="theme-"] .wx-snow .text-white { color:var(--theme-deep) !important; }
+
+/* 載入畫面跟主題走；主題套用前先隱藏動畫避免閃到舊主題 */
+#loading-overlay { background:var(--loader-bg,linear-gradient(180deg,#fdf8ee,#e6efe4)); }
+.loading-text { color:var(--loader-text,#0e6b5c); }
+.loading-sub { color:var(--loader-sub,#8a7f63); }
+.loading-error-text { color:var(--theme-accent,#c0392b); }
+.loading-retry-btn {
+    background:var(--theme-accent,#c0392b);
+    box-shadow:0 8px 20px color-mix(in srgb, var(--theme-accent,#c0392b) 35%, transparent);
+}
+.travel-loader { opacity:0; transition:opacity .25s ease; }
+body.theme-ready .travel-loader { opacity:1; }
+
+/* 海岸載入：太陽＋海鷗＋三層海浪 */
+.loader-wave { position:absolute; inset:0; overflow:hidden; }
+.loader-sun {
+    position:absolute; top:14px; left:50%; width:44px; height:44px; margin-left:-22px; border-radius:50%;
+    background:radial-gradient(circle,#ffe9a8 0%,#ffb703 65%,#fb8500 100%);
+    box-shadow:0 0 30px rgba(255,183,3,.55);
+    animation:loader-sun-bob 2.6s ease-in-out infinite;
+}
+.loader-gull {
+    position:absolute; width:26px; height:12px;
+    border-top:3px solid #0077b6; border-radius:50%;
+    animation:loader-gull-fly 2.6s ease-in-out infinite;
+}
+.loader-gull-1 { top:26px; left:8px; }
+.loader-gull-2 { top:44px; right:6px; transform:scale(.75); animation-delay:.7s; }
+.loader-sea {
+    position:absolute; left:-40%; width:180%; height:52px; border-radius:42% 58% 0 0;
+    animation:loader-sea-slide 3.2s ease-in-out infinite alternate;
+}
+.loader-sea-1 { bottom:26px; background:rgba(0,180,216,.45); }
+.loader-sea-2 { bottom:12px; background:rgba(0,119,182,.6); animation-delay:.5s; }
+.loader-sea-3 { bottom:-14px; background:#0077b6; animation-delay:1s; }
+@keyframes loader-sun-bob { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-7px);} }
+@keyframes loader-gull-fly { 0%,100%{transform:translateY(0) rotate(-4deg);} 50%{transform:translateY(-8px) rotate(5deg);} }
+@keyframes loader-sea-slide { from{transform:translateX(-7%);} to{transform:translateX(7%);} }
+
+/* 櫻花載入：鳥居剪影＋花瓣飄落 */
+.loader-sakura { position:absolute; inset:0; overflow:hidden; }
+.loader-torii {
+    position:absolute; bottom:26px; left:50%; width:72px; height:62px; margin-left:-36px;
+    background:
+        linear-gradient(#c94f6d,#c94f6d) 0 0/100% 9px no-repeat,
+        linear-gradient(#c94f6d,#c94f6d) 8px 16px/56px 7px no-repeat,
+        linear-gradient(#a83a56,#a83a56) 10px 9px/9px 53px no-repeat,
+        linear-gradient(#a83a56,#a83a56) 53px 9px/9px 53px no-repeat,
+        linear-gradient(#a83a56,#a83a56) 31px 9px/10px 14px no-repeat;
+    border-radius:4px 4px 0 0;
+    filter:drop-shadow(0 4px 8px rgba(168,58,86,.3));
+}
+.loader-ground {
+    position:absolute; bottom:14px; left:50%; width:104px; height:18px; margin-left:-52px;
+    border-radius:50%; background:radial-gradient(ellipse,rgba(248,187,208,.9),rgba(248,187,208,0) 70%);
+}
+.loader-petal {
+    position:absolute; top:-8px; width:13px; height:13px;
+    background:radial-gradient(circle at 35% 35%,#ffd7e4,#f28bb0);
+    border-radius:80% 0 80% 0;
+    animation:loader-petal-fall 3s linear infinite;
+}
+.loader-petal-1 { left:14px; animation-delay:0s; }
+.loader-petal-2 { left:42px; animation-delay:.7s; transform:scale(.8); }
+.loader-petal-3 { left:66px; animation-delay:1.3s; }
+.loader-petal-4 { left:88px; animation-delay:1.9s; transform:scale(.7); }
+.loader-petal-5 { left:28px; animation-delay:2.4s; transform:scale(.9); }
+@keyframes loader-petal-fall {
+    0% { transform:translate(0,-6px) rotate(0deg); opacity:0; }
+    15% { opacity:1; }
+    100% { transform:translate(-22px,128px) rotate(300deg); opacity:.15; }
+}
+
+/* 中性載入：飛機沿航線飛＋雲朵 */
+.loader-plane { position:absolute; inset:0; overflow:hidden; }
+.loader-route {
+    position:absolute; top:34px; left:6px; right:6px; height:64px;
+    border-top:3px dashed rgba(37,99,235,.4); border-radius:50%;
+}
+.loader-plane-icon {
+    position:absolute; top:20px; left:0; font-size:30px; color:#2563eb;
+    animation:loader-plane-fly 2.8s ease-in-out infinite;
+    filter:drop-shadow(0 4px 8px rgba(37,99,235,.35));
+}
+.loader-cloud {
+    position:absolute; width:46px; height:16px; border-radius:999px; background:rgba(255,255,255,.95);
+    box-shadow:14px -8px 0 -2px rgba(255,255,255,.95), 0 4px 10px rgba(37,99,235,.15);
+    animation:loader-cloud-drift 3.4s ease-in-out infinite alternate;
+}
+.loader-cloud-1 { bottom:44px; left:10px; }
+.loader-cloud-2 { bottom:22px; right:8px; transform:scale(.8); animation-delay:.8s; }
+@keyframes loader-plane-fly {
+    0% { transform:translate(0,26px) rotate(18deg); }
+    50% { transform:translate(44px,-4px) rotate(4deg); }
+    100% { transform:translate(88px,22px) rotate(-14deg); }
+}
+@keyframes loader-cloud-drift { from{transform:translateX(-5px);} to{transform:translateX(7px);} }
+
+@media (prefers-reduced-motion: reduce) {
+    body.theme-coast header.coastal-gradient::before,
+    body.theme-sakura header.coastal-gradient::before,
+    body.theme-neutral header.coastal-gradient::before,
+    .loader-sun,.loader-gull,.loader-sea,.loader-petal,.loader-plane-icon,.loader-cloud {
+        animation:none !important;
+    }
+    .travel-loader { transition:none; }
+}

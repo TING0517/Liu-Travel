@@ -1,5 +1,8 @@
 // --- CALCULATOR LOGIC ---
-// 人民幣排最前面、預設選中；即時抓 Frankfurter 匯率，保留手動修改（localStorage）
+// 預設幣別依進行中旅程設定（中國 CNY、釜山 KRW、日本 JPY、自訂依其設定），排最前面並預選；
+// 即時抓 Frankfurter 匯率，保留手動修改（localStorage）
+import { getCurrentTripId, findTrip } from './data/config.js';
+const currentTrip = findTrip(getCurrentTripId());
 
 const currencies = {
     'CNY': { label: '人民幣', op: 'multiply', defaultRate: 4.94, promptInfo: '1 人民幣 = ? 台幣 (例如 4.94)' },
@@ -10,10 +13,16 @@ const currencies = {
     'USD': { label: '美金', op: 'multiply', defaultRate: 31.5, promptInfo: '1 美金 = ? 台幣 (例如 31.5)' }
 };
 
-let activeCurrency = 'CNY';
+const tripCurrency = currentTrip.currency || currentTrip.mainCurrency || 'CNY';
+// 旅程幣別是台幣時計算機改預設美金（換算外幣用）
+const defaultCurrency = (tripCurrency && tripCurrency !== 'TWD') ? tripCurrency : 'USD';
+let activeCurrency = defaultCurrency;
 let liveRates = JSON.parse(localStorage.getItem('wallet_live_rates') || '{}');
 let liveDate = localStorage.getItem('wallet_live_date') || '';
 let manualRates = JSON.parse(localStorage.getItem('wallet_manual_rates') || '{}');
+if (!currencies[defaultCurrency]) {
+    currencies[defaultCurrency] = { label: defaultCurrency, op: 'multiply', defaultRate: 1, promptInfo: `1 ${defaultCurrency} = ? 台幣` };
+}
 let swapMode = false;
 // 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
 const LOADING_MIN_MS = 1300;
@@ -73,13 +82,13 @@ function renderFxInfo() {
 }
 
 window.setCurrency = function (code) {
-    if (!currencies[code]) code = 'CNY';
+    if (!currencies[code]) code = defaultCurrency;
     activeCurrency = code;
     Object.keys(currencies).forEach(c => {
         const btn = document.getElementById(`tab-${c}`);
         if (btn) {
             btn.className = c === code
-                ? "flex-1 py-2 rounded-xl text-sm font-bold bg-white shadow-sm text-sky-600 transition-all"
+                ? "flex-1 py-2 rounded-xl text-sm font-bold bg-white shadow-sm text-theme transition-all"
                 : "flex-1 py-2 rounded-xl text-sm font-bold text-slate-400 transition-all";
         }
     });
@@ -181,7 +190,10 @@ window.resetFxRate = function () {
 };
 
 window.addEventListener('load', () => {
-    setCurrency('CNY');
+    // 旅程幣別排最前面
+    const tabBtn = document.getElementById(`tab-${defaultCurrency}`);
+    if (tabBtn && tabBtn.parentElement) tabBtn.parentElement.prepend(tabBtn);
+    setCurrency(defaultCurrency);
     fetchLiveRates();
     setTimeout(hideLoading, 4000); // 匯率抓太久也不讓載入畫面卡住
 });

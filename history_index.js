@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, addDoc, updateDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, findTrip } from './data/config.js';
+import { trips, findTrip, getMapLinks } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -14,6 +14,7 @@ try {
 const urlParams = new URLSearchParams(window.location.search);
 const tripId = urlParams.get('tripId');
 const currentTrip = findTrip(tripId);
+const mapLinks = getMapLinks(currentTrip); // 中國=高德+大眾點評，其他=Google 地圖+食記推薦
 
 // --- GLOBALS ---
 let currentDay = 1;
@@ -164,8 +165,8 @@ function renderItinerary() {
                     </div>
                     ${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
                     <div class="flex gap-3 mt-3">
-                        <button onclick="openMap(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl"><i class="fas fa-map-marker-alt mr-1"></i> 高德地圖</button>
-                        ${item.type==='food'?`<button onclick="openDianping(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="text-xs font-bold text-red-600 bg-red-50 px-4 py-2 rounded-xl"><i class="fas fa-utensils mr-1"></i> 大眾點評</button>`:''}
+                        <button onclick="openMap(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="chip-theme text-xs font-bold px-4 py-2 rounded-xl"><i class="fas fa-map-marker-alt mr-1"></i> ${mapLinks.mapLabel}</button>
+                        ${item.type==='food'?`<button onclick="openDianping(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="chip-theme-food text-xs font-bold px-4 py-2 rounded-xl"><i class="fas fa-utensils mr-1"></i> ${mapLinks.foodLabel}</button>`:''}
                     </div>
                 </div>
             </div>
@@ -180,8 +181,8 @@ function renderItinerary() {
 
 
 // --- 行程編輯（新增／修改／刪除）---
-window.openMap=(q)=>window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`,'_blank');
-window.openDianping=(q)=>window.open(`https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`,'_blank');
+window.openMap=(q)=>window.open(mapLinks.mapUrl(q),'_blank');
+window.openDianping=(q)=>window.open(mapLinks.foodUrl(q),'_blank');
 function tripDaysCount(){
     const start=new Date(currentTrip.startDate+'T00:00:00');
     const end=new Date(currentTrip.endDate+'T00:00:00');

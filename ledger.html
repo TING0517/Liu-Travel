@@ -151,7 +151,7 @@
 
     <header class="coastal-gradient pt-6 pb-8 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
         <div class="header-lantern" aria-hidden="true"><span class="header-lantern-string"></span><span class="header-lantern-roof"></span><span class="header-lantern-body"><span class="header-lantern-char">春</span><span class="header-lantern-plum"></span></span><span class="header-lantern-base"></span><span class="header-lantern-tassel"></span></div>
-        <p class="text-sky-100 text-sm font-bold mb-1">2027杭州蘇州上海之旅</p>
+        <p data-trip-name class="text-sky-100 text-sm font-bold mb-1">進行中旅程</p>
         <h1 data-no-auto-title class="text-3xl font-black text-white mb-6 tracking-tight">記帳本</h1>
         <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl p-5 text-white">
             <div class="flex items-end justify-between gap-4">
@@ -186,7 +186,7 @@
 
     <main class="px-5 mt-5 relative z-20">
         <div id="day-selector" class="flex overflow-x-auto gap-3 px-1 pt-2 pb-4 hide-scrollbar snap-x"></div>
-        <button onclick="openModal()" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all mb-5"><i class="fas fa-plus mr-1"></i> 新增支出</button>
+        <button onclick="openModal()" class="btn-theme-primary w-full text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all mb-5"><i class="fas fa-plus mr-1"></i> 新增支出</button>
         <div id="expense-container"></div>
     </main>
 
@@ -241,7 +241,7 @@
 
                 <div class="modal-actions pt-4 flex flex-col gap-3">
                     <button type="submit"
-                        class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow-lg shadow-sky-600/30 active:scale-95 transition-all">
+                        class="btn-theme-primary w-full text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all">
                         儲存支出
                     </button>
                     <button type="button" id="delete-btn" onclick="deleteEntry()"

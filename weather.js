@@ -1,49 +1,84 @@
 // --- WEATHER LOGIC ---
-// 上方四地點切換列（杭州西湖 / 烏鎮 / 蘇州市 / 上海市），點擊切換下方詳情
-// Open-Meteo，Asia/Shanghai
-const CITIES = [
-    { name: '杭州西湖', lat: 30.2431, lng: 120.1505, accent: '#0e6b5c' },
-    { name: '烏鎮', lat: 30.745, lng: 120.491, accent: '#5b7a8c' },
-    { name: '蘇州市', lat: 31.2989, lng: 120.5853, accent: '#a85d68' },
-    { name: '上海市', lat: 31.2304, lng: 121.4737, accent: '#c0392b' }
-];
+// 天氣地區跟著進行中旅程切換：內建旅程用 config 的 weatherCities；
+// 自訂旅程依目的地文字拆城市，用 Open-Meteo geocoding 查座標（快取 localStorage），
+// 查不到/沒填目的地時顯示提示。上方地點切換列點擊切換下方詳情。
+import { getCurrentTripId, findTrip, resolveTheme } from './data/config.js';
+import { loaderMarkup } from './data/theme-manager.js';
 
-// 依旅遊日期自動切換城市：每趟旅程一張「日期 → 城市 index」對應表，未來旅程照格式加即可。
-// 2027 中國行：1/30 杭州、1/31 烏鎮（一日遊）、2/1 杭州、2/2 蘇州（白天靈隱寺、傍晚抵蘇州，
-// 以當晚住宿城市為準）、2/3 蘇州、2/4 上海（當天移往上海）、2/5–2/7 上海。
-// 出發前預設第一站杭州西湖；旅程結束後停在最後一站上海市。
-const TRIP_CITY_SCHEDULES = {
-    '2027_china': [
-        { from: '2027-01-30', to: '2027-01-30', city: 0 },
-        { from: '2027-01-31', to: '2027-01-31', city: 1 },
-        { from: '2027-02-01', to: '2027-02-01', city: 0 },
-        { from: '2027-02-02', to: '2027-02-03', city: 2 },
-        { from: '2027-02-04', to: '2027-02-07', city: 3 }
-    ]
-};
-function autoCityIndex(today = new Date()) {
-    let tripId = '2027_china';
-    try { tripId = localStorage.getItem('currentTripId') || tripId; } catch (e) { /* 用預設 */ }
-    const schedule = TRIP_CITY_SCHEDULES[tripId];
-    if (!schedule || !schedule.length) return 0;
-    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    if (key < schedule[0].from) return schedule[0].city;
-    for (const seg of schedule) if (key >= seg.from && key <= seg.to) return seg.city;
-    return schedule[schedule.length - 1].city;
-}
-const todayCityIndex = autoCityIndex();
+const tripId = getCurrentTripId();
+const currentTrip = findTrip(tripId);
+const theme = resolveTheme(currentTrip);
+const CITY_ACCENTS = [theme.primary, theme.accent, theme.deep, '#8a7a52'];
+let CITIES = (currentTrip.weatherCities || []).map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
+let citiesReady = CITIES.length > 0;
+let citiesError = '';
 
-// 預設依旅遊日期自動選城市；用戶本次手動切換過（sessionStorage 標記）就尊重手動選擇，不被自動蓋掉
-let selectedIndex = todayCityIndex;
-try {
-    if (sessionStorage.getItem('weatherManualSelect') === '1') {
-        const saved = parseInt(localStorage.getItem('weatherCityIndex'), 10);
-        if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
+async function resolveCustomCities() {
+    if (citiesReady) return;
+    const names = String(currentTrip.destination || '')
+        .split(/[・、,，/／\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 4);
+    if (!names.length) { citiesError = 'no-destination'; return; }
+    const cacheKey = `weatherCities_${tripId}`;
+    try {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+        if (cached && cached.names.join('|') === names.join('|') && cached.cities.length) {
+            CITIES = cached.cities; citiesReady = true; return;
+        }
+    } catch (e) { /* 快取壞掉就重查 */ }
+    const found = [];
+    for (const name of names) {
+        try {
+            const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh&format=json`);
+            const data = await res.json();
+            const r = data && data.results && data.results[0];
+            if (r) found.push({ name, lat: r.latitude, lng: r.longitude, timezone: r.timezone });
+        } catch (e) { console.error(`Geocoding ${name} failed`, e); }
     }
-} catch (e) { /* 儲存不可用時用自動城市 */ }
-const weatherData = new Array(CITIES.length).fill(undefined); // undefined=載入中, null=失敗
+    if (found.length) {
+        CITIES = found.map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
+        citiesReady = true;
+        try { localStorage.setItem(cacheKey, JSON.stringify({ names, cities: CITIES })); } catch (e) { /* 忽略 */ }
+    } else {
+        citiesError = 'not-found';
+    }
+}
+
+// 依旅遊日期自動切換城市：有 weatherSchedule 照表；沒有就把旅程天數平均分給各城市。
+// 出發前預設第一站；旅程結束後停在最後一站。
+function autoCityIndex(today = new Date()) {
+    if (!CITIES.length) return 0;
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const schedule = currentTrip.weatherSchedule;
+    if (schedule && schedule.length) {
+        if (key < schedule[0].from) return schedule[0].city;
+        for (const seg of schedule) if (key >= seg.from && key <= seg.to) return seg.city;
+        return schedule[schedule.length - 1].city;
+    }
+    if (key < currentTrip.startDate) return 0;
+    if (key > currentTrip.endDate) return CITIES.length - 1;
+    const start = new Date(currentTrip.startDate + 'T00:00:00');
+    const end = new Date(currentTrip.endDate + 'T00:00:00');
+    const totalDays = Math.max(1, Math.round((end - start) / 86400000) + 1);
+    const dayIndex = Math.floor((new Date(key + 'T00:00:00') - start) / 86400000);
+    return Math.min(CITIES.length - 1, Math.floor(dayIndex / totalDays * CITIES.length));
+}
+let todayCityIndex = 0;
+let selectedIndex = 0;
+function initSelection() {
+    todayCityIndex = autoCityIndex();
+    selectedIndex = todayCityIndex;
+    // 用戶本次手動切換過（sessionStorage 標記，依旅程分開）就尊重手動選擇
+    try {
+        if (sessionStorage.getItem(`weatherManualSelect_${tripId}`) === '1') {
+            const saved = parseInt(localStorage.getItem(`weatherCityIndex_${tripId}`), 10);
+            if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
+        }
+    } catch (e) { /* 儲存不可用時用自動城市 */ }
+}
+
+let weatherData = []; // undefined=載入中, null=失敗（城市確定後初始化）
 let weatherInitialLoadDone = false;
-// 載入畫面最短顯示 1.3 秒：載入太快也看得到燈籠動畫，載入慢不額外拖延
+// 載入畫面最短顯示 1.3 秒：載入太快也看得到主題動畫，載入慢不額外拖延
 const LOADING_MIN_MS = 1300;
 let loadingHideTimer = null;
 function hideLoading() {
@@ -72,15 +107,15 @@ function renderTabs() {
     }).join('');
 }
 
-function selectCity(i) {
+window.selectCity = function (i) {
     selectedIndex = i;
     try {
-        localStorage.setItem('weatherCityIndex', String(i));
-        sessionStorage.setItem('weatherManualSelect', '1');
+        localStorage.setItem(`weatherCityIndex_${tripId}`, String(i));
+        sessionStorage.setItem(`weatherManualSelect_${tripId}`, '1');
     } catch (e) { /* 忽略 */ }
     renderTabs();
     renderDetail();
-}
+};
 
 function renderDetail() {
     const container = document.getElementById('weather-container');
@@ -89,12 +124,9 @@ function renderDetail() {
     const data = weatherData[selectedIndex];
     if (data === undefined) {
         container.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center">
-            <div class="travel-loader travel-loader-sm" aria-hidden="true">
-                <div class="loader-lantern"><span class="lantern-string"></span><span class="lantern-cap"></span><span class="lantern-body">福</span><span class="lantern-cap"></span><span class="lantern-tassel"></span></div>
-                <div class="loader-ripples"><span></span><span></span><span></span></div>
-            </div>
+            <div class="travel-loader travel-loader-sm" aria-hidden="true">${loaderMarkup(theme)}</div>
             <p class="loading-text">正在看${city.name}的天空…</p>
-            <p class="loading-sub">雲來雲去，馬上就好</p>
+            <p class="loading-sub" data-keep-sub>雲來雲去，馬上就好</p>
         </div>`;
         return;
     }
@@ -102,6 +134,24 @@ function renderDetail() {
 }
 
 async function fetchWeather() {
+    await resolveCustomCities();
+    if (!citiesReady) {
+        renderTabs();
+        const container = document.getElementById('weather-container');
+        if (container) container.innerHTML = `<section class="weather-detail wx-cloudy text-white rounded-[2.5rem] p-6 shadow-xl">
+            <h2 class="text-2xl font-black mb-2">${currentTrip.name}</h2>
+            <p class="text-sky-100 font-medium mb-4">${citiesError === 'no-destination'
+                ? '這趟旅程還沒填目的地，填了之後就能看當地天氣。'
+                : '目的地城市座標查不到，請確認目的地名稱後再試一次。'}</p>
+            <a href="history.html" class="loading-retry-btn inline-block">去歷史旅程修改目的地</a>
+        </section>`;
+        if (!weatherInitialLoadDone) { weatherInitialLoadDone = true; hideLoading(); }
+        return;
+    }
+    if (weatherData.length !== CITIES.length) {
+        weatherData = new Array(CITIES.length).fill(undefined);
+        initSelection();
+    }
     renderTabs();
     renderDetail();
     await Promise.all(CITIES.map(async (city, i) => {
@@ -110,7 +160,7 @@ async function fetchWeather() {
                 + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code`
                 + `&hourly=temperature_2m,precipitation_probability,weather_code`
                 + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
-                + `&timezone=Asia%2FShanghai&forecast_days=8`;
+                + `&timezone=${encodeURIComponent(city.timezone || currentTrip.timezone || 'auto')}&forecast_days=8`;
             const res = await fetch(url);
             if (!res.ok) throw new Error(res.status);
             weatherData[i] = await res.json();
@@ -185,7 +235,7 @@ function renderCity(city, data) {
     </section>`;
 }
 
-// 依天氣狀況給詳情卡柔和色調：與江南青綠/朱紅/米白 UI 同色系，只低調區分狀況
+// 依天氣狀況給詳情卡柔和色調：與進行中旅程主題同色系（CSS 變數），只低調區分狀況
 function getWeatherThemeClass(code) {
     if ([0, 1].includes(code)) return 'wx-sunny';
     if ([2, 3].includes(code)) return 'wx-cloudy';

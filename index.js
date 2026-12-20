@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId, findTrip } from './data/config.js';
+import { trips, getCurrentTripId, findTrip, getMapLinks } from './data/config.js';
 
 let db;
 try {
@@ -15,6 +15,7 @@ let currentDay = 1;
 let itineraryItems = [];
 const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
+const mapLinks = getMapLinks(currentTrip); // 中國=高德+大眾點評，其他=Google 地圖+食記推薦
 const getItineraryPath = () => `${tripId}_itineraries`;
 
 const TYPE_INFO = {
@@ -216,8 +217,8 @@ function renderItinerary() {
                     <div class="flex justify-between items-start mb-2">
                         <span class="font-bold text-slate-400 tracking-wider font-mono">${esc(item.time)}</span>
                         <div class="flex items-center gap-2">
-                            <span class="text-[12px] bg-sky-50 px-3 py-1 rounded-full text-sky-600 font-bold"><i class="fas ${info.icon} mr-1"></i>${info.label}</span>
-                            ${item.stay ? `<span class="text-[12px] bg-sky-50 px-3 py-1 rounded-full text-sky-600 font-bold">${esc(item.stay)}</span>` : ''}
+                            <span class="chip-theme text-[12px] px-3 py-1 rounded-full font-bold"><i class="fas ${info.icon} mr-1"></i>${info.label}</span>
+                            ${item.stay ? `<span class="chip-theme text-[12px] px-3 py-1 rounded-full font-bold">${esc(item.stay)}</span>` : ''}
                             <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-sky-100 hover:text-sky-600 transition-all" aria-label="編輯">
                                 <i class="fas fa-pen text-[10px]"></i>
                             </button>
@@ -226,12 +227,12 @@ function renderItinerary() {
                     <h4 class="font-bold text-slate-800 text-xl mb-1">${esc(item.text)}${item.highlight ? ' <i class="fas fa-star text-amber-400 text-sm"></i>' : ''}</h4>
                     ${item.remark ? `<p class="text-sm text-slate-400 mb-3">${esc(item.remark)}</p>` : '<div class="mb-2"></div>'}
                     <div class="flex gap-3">
-                        <button onclick="openMap(this.dataset.q)" data-q="${esc(item.text)}" class="text-xs font-bold text-sky-600 bg-sky-50 px-4 py-2 rounded-xl">
-                            <i class="fas fa-map-marker-alt mr-1"></i> 高德地圖
+                        <button onclick="openMap(this.dataset.q)" data-q="${esc(item.text)}" class="chip-theme text-xs font-bold px-4 py-2 rounded-xl">
+                            <i class="fas fa-map-marker-alt mr-1"></i> ${mapLinks.mapLabel}
                         </button>
                         ${item.type === 'food' ? `
-                            <button onclick="openBlog(this.dataset.q)" data-q="${esc(item.text)}" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">
-                                <i class="fas fa-utensils mr-1"></i> 大眾點評
+                            <button onclick="openBlog(this.dataset.q)" data-q="${esc(item.text)}" class="chip-theme-food text-xs font-bold px-4 py-2 rounded-xl">
+                                <i class="fas fa-utensils mr-1"></i> ${mapLinks.foodLabel}
                             </button>` : ''}
                     </div>
                 </div>
@@ -239,9 +240,9 @@ function renderItinerary() {
     }).join('');
 }
 
-// 中國使用：地圖用高德、美食搜尋用大眾點評
-window.openMap = (q) => window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`, '_blank');
-window.openBlog = (q) => window.open(`https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`, '_blank');
+// 地圖/美食依旅程國家：中國用高德＋大眾點評，其他國家用 Google 地圖＋食記推薦
+window.openMap = (q) => window.open(mapLinks.mapUrl(q), '_blank');
+window.openBlog = (q) => window.open(mapLinks.foodUrl(q), '_blank');
 window.openHotelMap = () => {
     const name = document.getElementById('hotel-name')?.innerText;
     if (name && name !== '尚未決定住宿') window.openMap(name);

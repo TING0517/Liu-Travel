@@ -94,6 +94,7 @@
             <i class="fas fa-ship"></i>
         </div>
         <h1 data-no-auto-title class="text-3xl font-black mb-2 tracking-tight">歷史旅行資訊</h1>
+        <p data-current-trip-label class="text-sky-100 text-sm font-bold">目前進行中旅程</p>
 
         <!-- Waves SVG -->
         <svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -113,7 +114,7 @@
     <!-- Trip List Content -->
     <main class="px-6 pt-2">
         <!-- 新增旅程（置於頂部，旅程清單上方） -->
-        <button id="btn-add-trip" class="w-full bg-emerald-700 text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all mb-6">
+        <button id="btn-add-trip" class="btn-theme-primary w-full text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all mb-6">
             <i class="fas fa-plus mr-1"></i> 新增旅程
         </button>
         <div id="trips-container" class="space-y-6">
@@ -144,7 +145,7 @@
                 <label id="trip-set-current-row" class="flex items-center gap-2 font-bold text-slate-600"><input id="trip-set-current" type="checkbox" checked> 新增後設為進行中旅程</label>
                 <div class="modal-actions flex gap-3 pt-2">
                     <button type="button" onclick="closeTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
-                    <button type="submit" id="trip-submit-btn" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-2xl">新增旅程</button>
+                    <button type="submit" id="trip-submit-btn" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-2xl">新增旅程</button>
                 </div>
             </form>
         </div>
@@ -155,7 +156,8 @@
 
     <!-- Scripts -->
     <script type="module">
-        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips } from './data/config.js';
+        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme } from './data/config.js';
+        import { applyTheme } from './data/theme-manager.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
         import { getFirestore, collection, doc, setDoc, deleteDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
         import { firebaseConfig } from './firebase-config.js';
@@ -188,7 +190,7 @@
                         ${t.coverImg?`<img src="${esc(t.coverImg)}" class="w-full h-full object-cover">`:'<div class="w-full h-full coastal-gradient"></div>'}
                         <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                         <div class="absolute bottom-6 left-6 text-white">
-                            <span class="text-[10px] ${t.id===currentId?'bg-red-600':'bg-white/20'} backdrop-blur px-3 py-1 rounded-full font-bold uppercase tracking-widest mb-2 inline-block">
+                            <span class="text-[10px] ${t.id===currentId?'badge-theme-accent':'bg-white/20'} backdrop-blur px-3 py-1 rounded-full font-bold uppercase tracking-widest mb-2 inline-block">
                                 ${t.id===currentId?'進行中 · ':''}${esc(t.startDate.replace(/-/g,'.'))} - ${esc(t.endDate.replace(/-/g,'.'))}
                             </span>
                             <h3 class="text-2xl font-black">${esc(t.name)}</h3>
@@ -199,14 +201,14 @@
                         ${t.pdfUrl?
                             `<button onclick="window.location.href='history_pdf.html?tripId=${t.id}&pdfUrl='+encodeURIComponent('${esc(t.pdfUrl)}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-file-pdf text-red-500"></i> PDF 行程檔</button>`
                         :
-                            `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt text-emerald-600"></i> 行程</button>
-                             <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt text-emerald-500"></i> 花費</button>`}
+                            `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
+                             <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
                         </div>
                         <div class="flex gap-3 mt-3">
                             ${t.id===currentId?
-                                `<button disabled class="flex-1 bg-emerald-50 text-emerald-700 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
+                                `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
-                                `<button onclick="handleSetCurrent('${t.id}')" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
+                                `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
                             ${customIds.has(t.id)?`<button onclick="handleEditTrip('${t.id}')" class="bg-slate-50 text-slate-600 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="修改旅程"><i class="fas fa-pen mr-1"></i>修改</button><button onclick="handleDeleteTrip('${t.id}')" class="bg-red-50 text-red-500 font-black px-4 py-3 rounded-3xl active:scale-95 transition-all" aria-label="刪除旅程"><i class="fas fa-trash mr-1"></i>刪除</button>`:''}
                         </div>
                     </div>
@@ -217,6 +219,7 @@
         window.handleViewLedger=(id)=>{window.location.href=`history_ledger.html?tripId=${id}`;};
         window.handleSetCurrent=(id)=>{
             setCurrentTripId(id);
+            applyTheme(id);
             renderTrips();
             alert('已設為進行中旅程，首頁／記帳／天氣會切換到這趟旅程。');
         };
@@ -224,6 +227,7 @@
             if(!confirm('確定要刪除這趟旅程嗎？（行程與記帳資料不會自動刪除）'))return;
             saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
             if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
+            applyTheme(getCurrentTripId());
             renderTrips();
             try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(e){console.error(e);alert('旅程已從這台裝置刪除，但雲端同步失敗：Firebase 規則尚未開放 app_trips 寫入，其他裝置可能還看得到。');}
         };
@@ -286,14 +290,16 @@
             }else{
                 const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
                 const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
+                const th=resolveTheme({name,destination,currency});
                 trip={id,name,startDate,endDate,destination,currency,coverImg:'',
-                    primaryColor:'#0E6B5C',secondaryColor:'#D9EAD3',accentColor:'#C0392B',
-                    fxRate:1,fxOperator:'multiply',icon:'fa-suitcase',flights:[]};
+                    primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
+                    fxRate:1,fxOperator:'multiply',icon:th.icon,flights:[]};
                 saveCustomTrips([trip,...getCustomTrips()]);
                 if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
             }
             const id=trip.id;
             window.closeTripModal();
+            applyTheme(getCurrentTripId());
             renderTrips();
             // 同步到 Firestore app_trips；規則未開放時友善提示（本機已儲存）
             try{

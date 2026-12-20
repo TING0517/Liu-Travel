@@ -71,8 +71,8 @@
             </div>
             <div class="loader-ripples"><span></span><span></span><span></span></div>
         </div>
-        <div class="loading-text">正在看江南的天空…</div>
-        <div class="loading-sub">杭州西湖・烏鎮・蘇州市・上海市</div>
+        <div class="loading-text">正在看天空…</div>
+        <div class="loading-sub">目的地</div>
         <div class="loading-error hidden">
             <p class="loading-error-text"></p>
             <button type="button" class="loading-retry-btn" onclick="location.reload()">重新載入</button>
@@ -81,9 +81,9 @@
 
     <header class="coastal-gradient text-white pt-6 pb-12 px-6 rounded-b-[2.5rem] shadow-2xl relative overflow-hidden">
         <div class="header-lantern" aria-hidden="true"><span class="header-lantern-string"></span><span class="header-lantern-roof"></span><span class="header-lantern-body"><span class="header-lantern-char">春</span><span class="header-lantern-plum"></span></span><span class="header-lantern-base"></span><span class="header-lantern-tassel"></span></div>
-        <p class="text-sky-100 text-sm font-bold mb-1">2027杭州蘇州上海之旅</p>
+        <p data-trip-name class="text-sky-100 text-sm font-bold mb-1">進行中旅程</p>
         <h1 data-no-auto-title class="text-3xl font-black tracking-tight">天氣</h1>
-        <p class="text-sky-100 font-medium mt-1">杭州西湖・烏鎮・蘇州市・上海市</p>
+        <p data-trip-destination class="text-sky-100 font-medium mt-1">目的地</p>
 
         <!-- 西湖水波動態（江南行）／海浪（其他旅程） -->
         <svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto" aria-hidden="true">
@@ -107,8 +107,8 @@
                     <div class="loader-lantern"><span class="lantern-string"></span><span class="lantern-cap"></span><span class="lantern-body">福</span><span class="lantern-cap"></span><span class="lantern-tassel"></span></div>
                     <div class="loader-ripples"><span></span><span></span><span></span></div>
                 </div>
-                <p class="loading-text">正在看江南的天空…</p>
-                <p class="loading-sub">杭州西湖・烏鎮・蘇州市・上海市</p>
+                <p class="loading-text weather-loading-text">正在看天空…</p>
+                <p class="loading-sub">目的地</p>
             </div>
         </div>
     </main>
@@ -138,7 +138,7 @@
         </a>
     </nav>
 
-    <script src="weather.js"></script>
+    <script type="module" src="weather.js"></script>
 </body>
 
 </html>

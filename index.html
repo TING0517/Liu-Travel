@@ -81,7 +81,7 @@
     <header id="main-header" class="coastal-gradient text-white pt-6 pb-12 px-6 rounded-b-[2.5rem] shadow-2xl relative overflow-hidden">
         <div id="header-decoration" class="absolute top-[-20px] right-[-20px] opacity-10 text-[8rem] rotate-12"><i class="fas fa-landmark"></i></div>
         <p class="text-sky-100 text-sm font-bold mb-1">目前進行中旅程</p>
-        <h1 class="text-3xl font-black mb-2 tracking-tight">2027杭州蘇州上海之旅</h1>
+        <h1 data-trip-name class="text-3xl font-black mb-2 tracking-tight">進行中旅程</h1>
         <p id="trip-date" class="text-sky-100 font-medium mb-6">2027.01.30 - 2027.02.07</p>
         <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl p-4 flex items-center gap-4">
             <div class="bg-white/20 w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"><i class="fas fa-bed"></i></div>
@@ -89,7 +89,7 @@
                 <span class="block text-[11px] font-bold uppercase tracking-widest text-sky-100">今日住宿</span>
                 <span id="hotel-name" class="block font-black truncate">尚未決定住宿</span>
             </div>
-            <button onclick="openHotelMap()" class="bg-white text-sky-700 px-4 py-2 rounded-xl text-sm font-black shrink-0 active:scale-95 transition-all">地圖導航</button>
+            <button onclick="openHotelMap()" class="bg-white text-theme px-4 py-2 rounded-xl text-sm font-black shrink-0 active:scale-95 transition-all">地圖導航</button>
         </div>
 
         <!-- 西湖水波動態（江南行）／海浪（其他旅程） -->
@@ -110,7 +110,7 @@
         <div id="day-selector" class="flex overflow-x-auto gap-3 px-1 pt-2 pb-4 hide-scrollbar snap-x"></div>
         <div class="flex items-center justify-between mb-4 mt-2">
             <h2 class="text-xl font-black text-slate-800">D<span id="current-day-label">1</span> 行程</h2>
-            <button id="btn-add-event" class="bg-sky-600 text-white px-5 py-2.5 rounded-2xl font-black shadow-lg active:scale-95 transition-all"><i class="fas fa-plus mr-1"></i> 新增行程</button>
+            <button id="btn-add-event" class="btn-theme-primary text-white px-5 py-2.5 rounded-2xl font-black shadow-lg active:scale-95 transition-all"><i class="fas fa-plus mr-1"></i> 新增行程</button>
         </div>
         <div id="itinerary-container"></div>
     </main>
