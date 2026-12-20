@@ -5,14 +5,16 @@ export const trips = [
         name: '2027杭州蘇州上海之旅',
         startDate: '2027-01-30',
         endDate: '2027-02-07',
-        coverImg: '',
-        primaryColor: '#0E7490',
-        secondaryColor: '#A5F3FC',
-        accentColor: '#F59E0B',
+        coverImg: './img/2027_china.jpg',
+        theme: 'jiangnan',
+        destination: '杭州・烏鎮・蘇州・上海',
+        primaryColor: '#0E6B5C',
+        secondaryColor: '#D9EAD3',
+        accentColor: '#C0392B',
         currency: 'CNY',
         fxRate: 4.94,
         fxOperator: 'multiply',
-        icon: 'fa-landmark',
+        icon: 'fa-fan',
         flights: []
     },
     {
@@ -67,11 +69,25 @@ export const trips = [
     }
 ];
 
+// 使用者新增的旅程（存 localStorage 快取，並同步到 Firestore app_trips）
+export function getCustomTrips() {
+    try { return JSON.parse(localStorage.getItem('customTrips') || '[]'); } catch (e) { return []; }
+}
+export function saveCustomTrips(list) {
+    localStorage.setItem('customTrips', JSON.stringify(list));
+}
+export function getAllTrips() {
+    const custom = getCustomTrips().filter(t => t && t.id && !trips.some(x => x.id === t.id));
+    return [...custom, ...trips];
+}
+export function findTrip(id) {
+    return getAllTrips().find(t => t.id === id) || trips[0];
+}
 export function getCurrentTripId() {
-    // 清單第一趟即為目前進行中旅程
+    const saved = localStorage.getItem('currentTripId');
+    if (saved && getAllTrips().some(t => t.id === saved)) return saved;
     return trips[0].id;
 }
-
 export function setCurrentTripId(id) {
     localStorage.setItem('currentTripId', id);
 }

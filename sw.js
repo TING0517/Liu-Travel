@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-v4.0'; // 每次更新程式碼後，請修改此版本號
+const CACHE_NAME = 'travel-v4.1'; // 每次更新程式碼後，請修改此版本號
 
 const ASSETS = [
   './',
@@ -22,6 +22,7 @@ const ASSETS = [
   'icon.png',
   'data/config.js',
   'data/theme-manager.js',
+  'img/2027_china.jpg',
 ];
 
 // 安裝時立即接管

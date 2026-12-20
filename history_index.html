@@ -30,13 +30,7 @@
             display: inline-block;
         }
 
-        .active-day {
-            background: #0ea5e9 !important;
-            color: white !important;
-            border-color: #0ea5e9 !important;
-            transform: translateY(-4px);
-            box-shadow: 0 10px 20px rgba(14, 165, 233, 0.2) !important;
-        }
+        .active-day { transform: translateY(-4px); }
 
         .active-day span {
             color: rgba(255, 255, 255, 0.7) !important;
@@ -84,7 +78,7 @@
     <!-- Main Content -->
     <main class="px-4 mt-8">
         <div class="flex justify-between items-center mb-6">
-            <h2 class="text-3xl font-bold text-slate-800">歷史行程</h2>
+            <h2 class="text-3xl font-bold text-slate-800">行程</h2><button id="btn-add-event" class="bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-black shadow-lg active:scale-95 transition-all"><i class="fas fa-plus mr-1"></i> 新增行程</button>
             <div class="text-sm bg-blue-100 text-blue-600 px-4 py-1.5 rounded-full font-bold">Day <span
                     id="current-day-label">1</span></div>
         </div>
@@ -108,6 +102,38 @@
             <p id="hotel-name" class="text-slate-800 font-bold text-xl">載入中...</p>
         </div>
     </main>
+
+
+    <!-- 行程編輯彈窗 -->
+    <div id="itinerary-modal" class="fixed inset-0 z-[1100] hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="closeItineraryModal()"></div>
+        <div id="itinerary-modal-content" class="absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 max-h-[90vh] overflow-y-auto transition-transform duration-300 translate-y-full">
+            <h3 id="itinerary-modal-title" class="text-xl font-black mb-4">新增行程項目</h3>
+            <form id="itinerary-form" class="space-y-3">
+                <input type="hidden" id="event-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="text-sm font-bold text-slate-500">天數<select id="event-day" class="form-input mt-1"></select></label>
+                    <label class="text-sm font-bold text-slate-500">時間<input id="event-time" type="time" class="form-input mt-1" required></label>
+                </div>
+                <input id="event-text" class="form-input" placeholder="行程內容" required>
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="event-stay" class="form-input" placeholder="停留時間（選填）">
+                    <select id="event-type" class="form-input">
+                        <option value="spot">景點</option><option value="food">美食</option>
+                        <option value="transport">交通</option><option value="hotel">住宿</option>
+                        <option value="shopping">購物</option><option value="other">其他</option>
+                    </select>
+                </div>
+                <textarea id="event-remark" class="form-input" rows="2" placeholder="備註（選填）"></textarea>
+                <label class="flex items-center gap-2 font-bold text-slate-600"><input id="event-highlight" type="checkbox"> 重要行程（highlight）</label>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" id="event-delete-btn" onclick="deleteItineraryItem()" class="hidden bg-red-50 text-red-500 font-black px-5 py-3 rounded-2xl">刪除</button>
+                    <button type="button" onclick="closeItineraryModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
+                    <button type="submit" class="flex-1 bg-emerald-700 text-white font-black py-3 rounded-2xl">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Bottom Navigation -->
     <nav class="main-nav">

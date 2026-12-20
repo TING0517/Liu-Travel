@@ -1,51 +1,56 @@
-import { trips, getCurrentTripId } from './config.js';
+import { trips, getCurrentTripId, findTrip } from './config.js';
 
 /**
  * 套用指定行程的主題樣式
- * @param {string} tripId 
+ * 中國行（theme: 'jiangnan'）套江南水鄉／春節風：青綠、朱紅、米白、粉牆黛瓦；
+ * 其他旅程（釜山等）維持各自原風格。
  */
 export function applyTheme(tripId) {
-    const trip = trips.find(t => t.id === tripId) || trips[0];
+    const trip = findTrip(tripId);
     const root = document.documentElement;
-    
-    // 1. 注入主題配色到 CSS 變數
-    root.style.setProperty('--primary-color', trip.primaryColor);
-    root.style.setProperty('--secondary-color', trip.secondaryColor);
-    root.style.setProperty('--accent-color', trip.accentColor);
-    
-    // 2. 更新背景裝飾圖示 (對應 id="header-decoration")
+
+    root.style.setProperty('--primary-color', trip.primaryColor || '#0077B6');
+    root.style.setProperty('--secondary-color', trip.secondaryColor || '#90E0EF');
+    root.style.setProperty('--accent-color', trip.accentColor || '#E63946');
+
+    document.body.classList.toggle('theme-jiangnan', trip.theme === 'jiangnan');
+
     const decoEl = document.getElementById('header-decoration');
     if (decoEl && trip.icon) {
         decoEl.innerHTML = `<i class="fas ${trip.icon}"></i>`;
     }
 
-    // 3. 更新頁面標題 (套用至 header 中的 h1，除非帶有 data-no-auto-title)
     const titleEl = document.querySelector('header h1');
     if (titleEl && !titleEl.hasAttribute('data-no-auto-title')) {
         titleEl.innerText = trip.name;
     }
 
-    // 4. 更新行動裝置狀態列顏色
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', trip.primaryColor);
+        metaThemeColor.setAttribute('content', trip.primaryColor || '#0077B6');
     }
 
-    // 5. 更新 Day Label 顏色 (如果有)
     const dayLabels = document.querySelectorAll('.day-label-highlight');
     dayLabels.forEach(el => {
-        el.style.backgroundColor = `${trip.primaryColor}15`; // 15% 透明度作為背景
+        el.style.backgroundColor = `${trip.primaryColor}15`;
         el.style.color = trip.primaryColor;
     });
 
-    // 6. 更新貨幣標籤 (如果有)
     const currencyLabels = document.querySelectorAll('[data-currency-label]');
     currencyLabels.forEach(el => {
         el.innerText = el.innerText.replace(/CNY|KRW|JPY|THB|TWD/g, trip.currency || 'KRW');
     });
+
+    // 首頁頁首封面圖（有 coverImg 的旅程）
+    const header = document.getElementById('main-header');
+    if (header && trip.coverImg) {
+        header.style.backgroundImage =
+            `linear-gradient(180deg, rgba(10,46,40,.35), rgba(10,46,40,.78)), url("${trip.coverImg}")`;
+        header.style.backgroundSize = 'cover';
+        header.style.backgroundPosition = 'center 35%';
+    }
 }
 
-// 自動初始化：支援歷史頁面 (URL param) 與當前頁面 (localStorage)
 document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
     const tripId = urlParams.get('tripId') || getCurrentTripId();

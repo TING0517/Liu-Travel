@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, onSnapshot, query, orderBy, where, getDocs, Timestamp, writeBatch, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, query, addDoc, updateDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips } from './data/config.js';
+import { trips, findTrip } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -13,7 +13,7 @@ try {
 // --- GET URL PARAMS ---
 const urlParams = new URLSearchParams(window.location.search);
 const tripId = urlParams.get('tripId');
-const currentTrip = trips.find(t => t.id === tripId);
+const currentTrip = findTrip(tripId);
 
 // --- GLOBALS ---
 let currentDay = 1;
@@ -131,7 +131,6 @@ function renderItinerary() {
         return;
     }
     container.innerHTML = dayItems
-        .filter(item => item.type !== 'hotel')
         .map(item => {
             const dotClass = item.highlight ? 'bg-amber-500 ring-4 ring-amber-100' : (item.type === 'food' ? 'bg-emerald-500' : 'bg-sky-500');
             return `
@@ -144,7 +143,15 @@ function renderItinerary() {
                         <span class="font-bold text-slate-400 tracking-wider font-mono text-sm">${item.time}</span>
                         ${item.stay ? `<span class="text-[10px] bg-white/50 px-3 py-1 rounded-full text-slate-500 font-bold"> ${item.stay}</span>` : ''}
                     </div>
-                    <h4 class="font-bold text-slate-800 text-lg">${String(item.text??'').replace(/</g,'&lt;')}</h4>${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
+                    <div class="flex justify-between items-start gap-2">
+                        <h4 class="font-bold text-slate-800 text-lg">${String(item.text??'').replace(/</g,'&lt;')}${item.highlight?' <i class="fas fa-star text-amber-400 text-sm"></i>':''}</h4>
+                        <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center" aria-label="編輯"><i class="fas fa-pen text-[10px]"></i></button>
+                    </div>
+                    ${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
+                    <div class="flex gap-3 mt-3">
+                        <button onclick="openMap(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl"><i class="fas fa-map-marker-alt mr-1"></i> 高德地圖</button>
+                        ${item.type==='food'?`<button onclick="openDianping(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="text-xs font-bold text-red-600 bg-red-50 px-4 py-2 rounded-xl"><i class="fas fa-utensils mr-1"></i> 大眾點評</button>`:''}
+                    </div>
                 </div>
             </div>
         `;
@@ -156,8 +163,77 @@ function renderItinerary() {
     }
 }
 
+
+// --- 行程編輯（新增／修改／刪除）---
+window.openMap=(q)=>window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`,'_blank');
+window.openDianping=(q)=>window.open(`https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`,'_blank');
+function tripDaysCount(){
+    const start=new Date(currentTrip.startDate+'T00:00:00');
+    const end=new Date(currentTrip.endDate+'T00:00:00');
+    return Math.max(1,Math.floor((end-start)/86400000)+1);
+}
+window.openItineraryModal=function(eventId=null){
+    const form=document.getElementById('itinerary-form');
+    form.reset();
+    document.getElementById('event-id').value='';
+    const daySelect=document.getElementById('event-day');
+    daySelect.innerHTML=Array.from({length:tripDaysCount()},(_,i)=>`<option value="${i+1}">D${i+1}</option>`).join('');
+    daySelect.value=currentDay;
+    const delBtn=document.getElementById('event-delete-btn');
+    if(eventId){
+        const item=items.find(i=>i.id===eventId);
+        if(item){
+            document.getElementById('itinerary-modal-title').innerText='編輯行程內容';
+            document.getElementById('event-id').value=item.id;
+            daySelect.value=item.day||currentDay;
+            document.getElementById('event-time').value=item.time||'';
+            document.getElementById('event-text').value=item.text||'';
+            document.getElementById('event-stay').value=item.stay||'';
+            document.getElementById('event-type').value=item.type||'other';
+            document.getElementById('event-remark').value=item.remark||'';
+            document.getElementById('event-highlight').checked=!!item.highlight;
+            delBtn.classList.remove('hidden');
+        }
+    }else{
+        document.getElementById('itinerary-modal-title').innerText='新增行程項目';
+        delBtn.classList.add('hidden');
+    }
+    document.getElementById('itinerary-modal').classList.remove('hidden');
+    setTimeout(()=>document.getElementById('itinerary-modal-content').classList.remove('translate-y-full'),10);
+};
+window.closeItineraryModal=function(){
+    document.getElementById('itinerary-modal-content').classList.add('translate-y-full');
+    setTimeout(()=>document.getElementById('itinerary-modal').classList.add('hidden'),300);
+};
+async function handleItinerarySubmit(e){
+    e.preventDefault();
+    if(!db){alert('Firebase 尚未設定完成。');return;}
+    const id=document.getElementById('event-id').value;
+    const data={day:parseInt(document.getElementById('event-day').value)||currentDay,
+        time:document.getElementById('event-time').value,
+        text:document.getElementById('event-text').value.trim(),
+        stay:document.getElementById('event-stay').value.trim(),
+        type:document.getElementById('event-type').value,
+        remark:document.getElementById('event-remark').value.trim(),
+        highlight:document.getElementById('event-highlight').checked,
+        updatedAt:Timestamp.now()};
+    try{
+        if(id)await updateDoc(doc(db,getItineraryPath(),id),data);
+        else{data.createdAt=Timestamp.now();await addDoc(collection(db,getItineraryPath()),data);}
+        window.closeItineraryModal();window.switchDay(data.day);
+    }catch(err){console.error(err);alert('儲存失敗，請檢查網路或 Firebase 規則（歷史旅程的 collection 目前可能唯讀）。');}
+}
+window.deleteItineraryItem=async function(){
+    const id=document.getElementById('event-id').value;
+    if(!id||!confirm('確定要刪除這項行程嗎？'))return;
+    try{await deleteDoc(doc(db,getItineraryPath(),id));window.closeItineraryModal();}
+    catch(err){console.error(err);alert('刪除失敗，請檢查網路或 Firebase 規則。');}
+};
+
 // --- INIT ---
 window.onload = () => {
     setupUI();
     fetchItinerary();
+    document.getElementById('btn-add-event')?.addEventListener('click',()=>window.openItineraryModal());
+    document.getElementById('itinerary-form')?.addEventListener('submit',handleItinerarySubmit);
 };

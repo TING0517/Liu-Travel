@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, orderBy, where, getDoc, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips } from './data/config.js';
+import { trips, findTrip } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -13,7 +13,7 @@ try {
 // --- GET URL PARAMS ---
 const urlParams = new URLSearchParams(window.location.search);
 const tripId = urlParams.get('tripId') || '2026_busan';
-const currentTrip = trips.find(t => t.id === tripId) || trips[0];
+const currentTrip = findTrip(tripId);
 const tripCurrency = currentTrip.currency || 'KRW';
 
 // --- GLOBALS ---

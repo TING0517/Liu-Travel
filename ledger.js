@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId } from './data/config.js';
+import { trips, getCurrentTripId, findTrip } from './data/config.js';
 
 let db;
 try {
@@ -12,7 +12,7 @@ try {
 }
 
 const tripId = getCurrentTripId();
-const currentTrip = trips.find(t => t.id === tripId) || trips[0];
+const currentTrip = findTrip(tripId);
 const EXPENSE_PATH = `${tripId}_expenses`; // 讀寫統一同一 collection
 
 // fxRate = 1 人民幣換多少台幣（主要外幣 CNY）

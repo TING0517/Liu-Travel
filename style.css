@@ -399,3 +399,40 @@ input:focus {
     letter-spacing: 0.1em;
     font-size: 0.9rem;
 }
+/* --- 江南水鄉／春節主題（中國行，與釜山海岸風區隔）--- */
+body.theme-jiangnan {
+    background: linear-gradient(270deg, #fdf8ee, #f3ecd9, #e6efe4);
+    background-size: 400% 400%;
+    color: #24312b;
+}
+body.theme-jiangnan .coastal-gradient {
+    background: linear-gradient(135deg, #0a3d34 0%, #0e6b5c 55%, #2e8b74 100%);
+}
+body.theme-jiangnan .glass-card {
+    background: rgba(255, 253, 247, 0.92);
+    border: 1px solid rgba(14, 107, 92, 0.12);
+    box-shadow: 0 8px 32px 0 rgba(10, 61, 52, 0.08);
+}
+body.theme-jiangnan .active-day {
+    background-color: #0e6b5c !important;
+    border-color: #0e6b5c !important;
+    box-shadow: 0 8px 32px 0 rgba(14, 107, 92, 0.35);
+}
+body.theme-jiangnan .nav-item.active { color: #0e6b5c; }
+body.theme-jiangnan .nav-home-icon {
+    background: linear-gradient(135deg, #0e6b5c, #14532d);
+    box-shadow: 0 10px 25px rgba(14, 107, 92, 0.35);
+}
+body.theme-jiangnan .timeline-line::before {
+    background: linear-gradient(to bottom, #b7d3c5, transparent);
+}
+body.theme-jiangnan input:focus,
+body.theme-jiangnan .form-input:focus {
+    border-color: #0e6b5c;
+    box-shadow: 0 0 0 3px rgba(14, 107, 92, 0.15);
+}
+body.theme-jiangnan .loader-spinner { border-bottom-color: #c0392b; }
+body.theme-jiangnan .btn-accent {
+    background: #c0392b;
+    color: #fff;
+}

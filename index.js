@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId } from './data/config.js';
+import { trips, getCurrentTripId, findTrip } from './data/config.js';
 
 let db;
 try {
@@ -14,7 +14,7 @@ try {
 let currentDay = 1;
 let itineraryItems = [];
 const tripId = getCurrentTripId();
-const currentTrip = trips.find(t => t.id === tripId) || trips[0];
+const currentTrip = findTrip(tripId);
 const getItineraryPath = () => `${tripId}_itineraries`;
 
 const TYPE_INFO = {
@@ -213,7 +213,7 @@ function renderItinerary() {
                         </button>
                         ${item.type === 'food' ? `
                             <button onclick="openBlog(this.dataset.q)" data-q="${esc(item.text)}" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-xl">
-                                <i class="fas fa-utensils mr-1"></i> 食記
+                                <i class="fas fa-utensils mr-1"></i> 大眾點評
                             </button>` : ''}
                     </div>
                 </div>
@@ -221,9 +221,9 @@ function renderItinerary() {
     }).join('');
 }
 
-// 中國使用：地圖用高德、美食搜尋用百度
+// 中國使用：地圖用高德、美食搜尋用大眾點評
 window.openMap = (q) => window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`, '_blank');
-window.openBlog = (q) => window.open(`https://www.baidu.com/s?wd=${encodeURIComponent(q + ' 美食推薦')}`, '_blank');
+window.openBlog = (q) => window.open(`https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`, '_blank');
 window.openHotelMap = () => {
     const name = document.getElementById('hotel-name')?.innerText;
     if (name && name !== '尚未決定住宿') window.openMap(name);

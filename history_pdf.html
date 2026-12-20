@@ -10,6 +10,7 @@
     <!-- FontAwesome (CDN) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="data/theme-manager.js"></script>
 
     <style>
         /* 針對 iOS iframe 滾動做的專屬設定 */
@@ -32,7 +33,7 @@
         </div>
 
         <div class="relative z-10 mb-4">
-            <h1 id="pdf-title" class="text-3xl font-black mb-1 tracking-tight truncate w-full drop-shadow-md">PDF 行程手冊
+            <h1 data-no-auto-title id="pdf-title" class="text-3xl font-black mb-1 tracking-tight truncate w-full drop-shadow-md">PDF 行程手冊
             </h1>
             <p id="pdf-date" class="text-white/70 text-xs font-medium flex items-center gap-2">
                 <i class="fas fa-calendar-day"></i> 載入中...
