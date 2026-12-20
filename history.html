@@ -204,10 +204,10 @@
 
     <!-- Scripts -->
     <script type="module">
-        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry } from './data/config.js';
+        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-        import { getFirestore, collection, doc, setDoc, deleteDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+        import { getFirestore, collection, doc, setDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
         import { firebaseConfig } from './firebase-config.js';
 
         let db;
@@ -277,9 +277,21 @@
             const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
             return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
         }
-        // 已刪除旅程墓碑：雲端刪除未同步成功前，不讓同步把旅程加回來
-        function getDeletedTripIds(){try{return JSON.parse(localStorage.getItem('deletedTripIds')||'[]');}catch(e){return[];}}
-        function addDeletedTripId(id){const l=getDeletedTripIds();if(!l.includes(id)){l.push(id);localStorage.setItem('deletedTripIds',JSON.stringify(l));}}
+        // 已刪除旅程墓碑（id→刪除時間）：本機先記，同步時與雲端墓碑對帳，
+        // 其他裝置看到雲端墓碑就移除該旅程、不再推回。舊格式（id 陣列）自動轉換。
+        function getDeletedTripMap(){
+            try{
+                const raw=JSON.parse(localStorage.getItem('deletedTripIds')||'{}');
+                if(Array.isArray(raw))return Object.fromEntries(raw.map(id=>[id,Date.now()]));
+                return raw&&typeof raw==='object'?raw:{};
+            }catch(e){return{};}
+        }
+        function saveDeletedTripMap(map){localStorage.setItem('deletedTripIds',JSON.stringify(map));}
+        function addDeletedTripId(id,at=Date.now()){const m=getDeletedTripMap();m[id]=Math.max(m[id]||0,at);saveDeletedTripMap(m);return m[id];}
+        // 曾與雲端同步過的旅程 id：用來分辨「舊版在其他裝置刪掉」與「本機還沒同步」
+        function getSyncedTripIds(){try{return JSON.parse(localStorage.getItem('syncedTripIds')||'[]');}catch(e){return[];}}
+        function saveSyncedTripIds(list){localStorage.setItem('syncedTripIds',JSON.stringify(list));}
+        function markTripSynced(id){const l=getSyncedTripIds();if(!l.includes(id)){l.push(id);saveSyncedTripIds(l);}}
 
         let deletingTripId=null;
         window.handleDeleteTrip=(id)=>{
@@ -305,12 +317,15 @@
             const id=deletingTripId;
             window.closeDeleteTripModal();
             window.closeTripModal();
-            addDeletedTripId(id);
+            const deletedAt=addDeletedTripId(id);
             saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
             if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
             applyTheme(getCurrentTripId());
             renderTrips();
-            try{ if(db) await deleteDoc(doc(db,'app_trips',id)); }catch(err){console.error(err);alert('旅程已從這台裝置刪除，但雲端同步失敗：Firebase 規則尚未開放 app_trips 寫入，其他裝置可能還看得到。');}
+            // 不直接刪雲端文件，改寫墓碑，其他裝置同步時才知道要移除本機那份
+            try{
+                if(db){await setDoc(doc(db,'app_trips',id),{id,deleted:true,updatedAt:deletedAt});markTripSynced(id);}
+            }catch(err){console.error(err);alert('旅程已從這台裝置刪除，但刪除同步到雲端失敗：其他裝置可能還看得到，下次開啟歷史頁會自動補同步。');}
         }
 
         let editingTripId=null;
@@ -346,16 +361,20 @@
             if(!db)return;
             try{
                 const snap=await getDocs(collection(db,'app_trips'));
-                const deleted=new Set(getDeletedTripIds());
-                const cloud=snap.docs.map(d=>({id:d.id,...d.data()})).filter(t=>!deleted.has(t.id));
-                const local=getCustomTrips().filter(t=>!deleted.has(t.id));
-                const byId=new Map();
-                [...cloud,...local].forEach(t=>{
-                    const prev=byId.get(t.id);
-                    if(!prev||(t.updatedAt||0)>=(prev.updatedAt||0))byId.set(t.id,t);
-                });
-                const merged=[...byId.values()];
-                if(JSON.stringify(merged)!==JSON.stringify(local)){saveCustomTrips(merged);renderTrips();}
+                const cloud=snap.docs.map(d=>({id:d.id,...d.data()}));
+                const local=getCustomTrips();
+                const result=mergeTripSync({local,cloud,localDeleted:getDeletedTripMap(),
+                    syncedIds:getSyncedTripIds(),builtinIds:trips.map(t=>t.id)});
+                saveDeletedTripMap(result.deletedMap);
+                saveSyncedTripIds(result.syncedIds);
+                // 補推墓碑：本機刪了但雲端還沒墓碑、或舊版硬刪除對帳出的刪除
+                for(const tomb of result.pushTombstones){
+                    try{await setDoc(doc(db,'app_trips',tomb.id),tomb);}catch(e){console.error('墓碑補推失敗',e);}
+                }
+                if(result.removedIds.includes(getCurrentTripId()))localStorage.removeItem('currentTripId');
+                if(JSON.stringify(result.merged)!==JSON.stringify(local)){
+                    saveCustomTrips(result.merged);applyTheme(getCurrentTripId());renderTrips();
+                }
             }catch(e){console.error('app_trips 讀取失敗',e);}
         }
 
@@ -401,7 +420,7 @@
             renderTrips();
             // 同步到 Firestore app_trips；規則未開放時友善提示（本機已儲存）
             try{
-                if(db)await setDoc(doc(db,'app_trips',id),trip);
+                if(db){await setDoc(doc(db,'app_trips',id),trip);markTripSynced(id);const dm=getDeletedTripMap();if(dm[id]){delete dm[id];saveDeletedTripMap(dm);}}
             }catch(err){
                 console.error(err);
                 alert('旅程已存在這台裝置，但同步到雲端失敗：Firebase 規則尚未開放 app_trips 寫入。請在 Firebase 規則加上 app_trips 的讀寫權限後，其他裝置才看得到這趟旅程的最新內容。');

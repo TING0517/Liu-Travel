@@ -141,7 +141,7 @@ export function saveCustomTrips(list) {
 const TRIP_OVERRIDE_FIELDS = ['name', 'startDate', 'endDate', 'destination', 'currency',
     'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'updatedAt'];
 export function getAllTrips() {
-    const stored = getCustomTrips().filter(t => t && t.id);
+    const stored = getCustomTrips().filter(t => t && t.id && !t.deleted);
     const overrides = new Map(stored.filter(t => trips.some(x => x.id === t.id)).map(t => [t.id, t]));
     const custom = stored.filter(t => !trips.some(x => x.id === t.id));
     const mergedBuiltins = trips.map(base => {
@@ -165,6 +165,45 @@ export function setCurrentTripId(id) {
     localStorage.setItem('currentTripId', id);
 }
 
+
+// 跨裝置同步合併（含刪除墓碑）：
+// - 雲端 deleted:true 文件＝墓碑，其他裝置看到就移除本機該旅程、不再推回。
+// - 本機刪除紀錄（localDeleted: id→刪除時間）比雲端旅程新時不復活，並回傳需補推的墓碑。
+// - 曾同步過（syncedIds 有紀錄）但雲端已完全不存在的自訂旅程，視為舊版在其他裝置
+//   直接刪文件造成的刪除，本機一併移除並補推墓碑；從未同步過的本機旅程保留不動。
+// - 內建旅程覆寫永不被墓碑刪除。
+export function mergeTripSync({ local = [], cloud = [], localDeleted = {}, syncedIds = [], builtinIds = [], now = Date.now() } = {}) {
+    const builtin = new Set(builtinIds);
+    const cloudLive = new Map(), cloudTomb = new Map();
+    cloud.filter(t => t && t.id).forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
+    const localMap = new Map(local.filter(t => t && t.id && !t.deleted).map(t => [t.id, t]));
+    const deletedMap = { ...localDeleted };
+    const merged = [], removedIds = [], pushTombstones = [];
+    const ids = new Set([...localMap.keys(), ...cloudLive.keys(), ...cloudTomb.keys(), ...Object.keys(deletedMap)]);
+    ids.forEach(id => {
+        const lt = localMap.get(id), ct = cloudLive.get(id);
+        const trip = lt && ct ? ((ct.updatedAt || 0) > (lt.updatedAt || 0) ? ct : lt) : (ct || lt);
+        const tripTime = trip ? (trip.updatedAt || 0) : -1;
+        let tombTime = Math.max(cloudTomb.get(id)?.updatedAt || 0, deletedMap[id] || 0);
+        // 舊版硬刪除對帳：曾同步、雲端全無、本機還在的自訂旅程
+        if (!builtin.has(id) && lt && !ct && !cloudTomb.has(id) && !tombTime && syncedIds.includes(id)) {
+            tombTime = Math.max(now, tripTime + 1);
+        }
+        if (!builtin.has(id) && tombTime && tombTime >= tripTime) {
+            deletedMap[id] = tombTime;
+            if (lt) removedIds.push(id);
+            if ((cloudTomb.get(id)?.updatedAt || 0) < tombTime) pushTombstones.push({ id, deleted: true, updatedAt: tombTime });
+            return;
+        }
+        if (trip) {
+            delete deletedMap[id]; // 旅程比墓碑新（刪除後重建/修改），以旅程為準
+            merged.push(trip);
+        }
+    });
+    const nextSynced = [...new Set([...syncedIds, ...cloudLive.keys(), ...cloudTomb.keys(),
+        ...pushTombstones.map(t => t.id)])];
+    return { merged, deletedMap, syncedIds: nextSynced, pushTombstones, removedIds };
+}
 
 // ===== 主題系統：依進行中旅程切換 =====
 // jiangnan=江南春節（青綠朱紅、燈籠梅花水波）；coast=海岸藍海浪；
