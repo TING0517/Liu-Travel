@@ -200,8 +200,8 @@ export const THEMES = {
         weatherLoadingText: '正在看泰國的天空…'
     },
     vietnam: {
-        id: 'vietnam', label: '越南翠綠會安燈籠風',
-        primary: '#15803D', deep: '#14532D', secondary: '#FDE68A', accent: '#DA251D',
+        id: 'vietnam', label: '越南會安黃牆燈籠風',
+        primary: '#B7791F', deep: '#8A5A1B', secondary: '#F3D9A4', accent: '#C0392B',
         icon: 'fa-umbrella', loader: 'vietnam',
         loadingSub: '會安燈籠亮起中，馬上出發',
         weatherLoadingText: '正在看越南的天空…'

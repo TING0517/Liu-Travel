@@ -1144,3 +1144,88 @@ body.theme-vietnam header.coastal-gradient::before {
     .loader-temple,.loader-lotus span,.loader-sparkle,
     .loader-conical-hat,.loader-hoian { animation:none !important; }
 }
+
+/* ===== 過場動畫重做：形狀清楚、無方形邊界、動態自然 ===== */
+.travel-loader { width:min(300px,84vw); height:175px; }
+.travel-loader-sm { transform:scale(.72); }
+.loader-scene { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+
+/* 韓國海岸：海浪全寬填滿畫面底部、融入背景（不再是方形圖塊） */
+.loader-wave { position:absolute; inset:0; overflow:visible; }
+.loader-sky { position:absolute; left:0; right:0; bottom:34px; width:100%; height:120px; overflow:visible; }
+.loader-sun-svg { animation:loader-sun-bob 2.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+.loader-gull-svg { animation:loader-gull-fly 2.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+.loader-gull-svg.g2 { animation-delay:.7s; } .loader-gull-svg.g3 { animation-delay:1.3s; }
+#loading-overlay .loader-sea-full {
+    position:fixed; left:0; right:0; bottom:0; height:34vh; pointer-events:none;
+}
+.travel-loader-sm .loader-sea-full { position:absolute; left:-12%; right:-12%; bottom:-8px; height:64px; }
+.loader-sea-layer { position:absolute; left:0; bottom:0; width:200%; height:100%; }
+.loader-sea-layer.sea-a { animation:sea-flow 7s linear infinite; }
+.loader-sea-layer.sea-b { animation:sea-flow 5s linear infinite reverse; }
+.loader-sea-layer.sea-c { animation:sea-flow 9s linear infinite; }
+@keyframes sea-flow { from{transform:translateX(0);} to{transform:translateX(-50%);} }
+
+/* 日本櫻花：花瓣散布全畫面、不同大小速度搖擺旋轉連續飄落（負延遲已在空中，不排隊） */
+.loader-sakura { position:absolute; inset:0; overflow:visible; }
+#loading-overlay .loader-petals { position:fixed; inset:0; overflow:hidden; pointer-events:none; --fall:112vh; }
+.travel-loader-sm .loader-petals { position:absolute; inset:-30px -20px; overflow:hidden; --fall:230px; }
+.loader-petal {
+    position:absolute; top:-4%;
+    background:radial-gradient(circle at 35% 35%,#FFE3EE,#F28BB0);
+    border-radius:85% 8% 85% 8%;
+    animation-name:petal-drift; animation-timing-function:linear; animation-iteration-count:infinite;
+    will-change:transform;
+}
+@keyframes petal-drift {
+    0%   { transform:translate3d(0,-6vh,0) rotate(0deg); }
+    22%  { transform:translate3d(26px,calc(var(--fall)*.24),0) rotate(105deg); }
+    45%  { transform:translate3d(-14px,calc(var(--fall)*.46),0) rotate(190deg); }
+    68%  { transform:translate3d(30px,calc(var(--fall)*.68),0) rotate(285deg); }
+    86%  { transform:translate3d(-6px,calc(var(--fall)*.87),0) rotate(345deg); }
+    100% { transform:translate3d(18px,var(--fall),0) rotate(410deg); }
+}
+body.theme-sakura header.coastal-gradient::before { animation:none; opacity:.45; }
+
+/* 泰國：金色佛塔群緩慢呼吸光暈、蓮花輕浮、金粉原地閃爍 */
+.loader-thai { position:absolute; inset:0; overflow:visible; }
+.loader-wat { animation:loader-wat-glow 3s ease-in-out infinite; transform-box:fill-box; transform-origin:50% 100%; }
+@keyframes loader-wat-glow {
+    0%,100% { filter:drop-shadow(0 6px 10px rgba(138,109,31,.35)); transform:scale(1); }
+    50% { filter:drop-shadow(0 6px 20px rgba(217,169,59,.75)); transform:scale(1.015); }
+}
+.loader-lotus-svg { animation:loader-lotus-float 3s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes loader-lotus-float { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-3px);} }
+.loader-sparkles circle { animation:sparkle-twinkle 1.8s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+.loader-sparkles circle:nth-child(2){ animation-delay:.5s; }
+.loader-sparkles circle:nth-child(3){ animation-delay:1s; }
+.loader-sparkles circle:nth-child(4){ animation-delay:1.4s; }
+@keyframes sparkle-twinkle { 0%,100%{opacity:.25; transform:scale(.7);} 50%{opacity:1; transform:scale(1.25);} }
+body.theme-thai header.coastal-gradient::before { animation:none; opacity:.4; }
+
+/* 越南配色重做：會安黃牆＋磚紅燈籠＋深青綠，柔和協調 */
+body.theme-vietnam {
+    --bg-1:#FFF8EC; --bg-2:#F7E8C8; --bg-3:#E4EFE3;
+    --header-grad:linear-gradient(135deg,#8A5A1B 0%,#B7791F 48%,#1F6F5B 135%);
+    --card-bg:rgba(255,252,244,.94); --card-border:rgba(183,121,31,.18);
+    --loader-bg:linear-gradient(180deg,#FFF8EC 0%,#F7E8C8 58%,#E4EFE3 100%);
+    --loader-text:#8A5A1B; --loader-sub:#7A6A4A;
+    --wave-1:rgba(243,217,164,.5); --wave-2:rgba(247,232,200,.6); --wave-3:rgba(255,248,236,.8); --wave-4:#FFF8EC;
+}
+body.theme-vietnam header.coastal-gradient::before { animation:none; opacity:.4; }
+.loader-vietnam { position:absolute; inset:0; overflow:visible; }
+.vn-lantern { animation:header-lantern-sway 3.4s ease-in-out infinite; transform-box:fill-box; }
+.loader-boat { animation:loader-boat-bob 3s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes loader-boat-bob { 0%,100%{transform:translateY(0) rotate(-1deg);} 50%{transform:translateY(-3px) rotate(1.2deg);} }
+
+@media (prefers-reduced-motion: reduce) {
+    .loader-sea-layer,.loader-petal,.loader-wat,.loader-lotus-svg,.loader-sparkles circle,
+    .vn-lantern,.loader-boat,.loader-sun-svg,.loader-gull-svg { animation:none !important; }
+}
+
+/* 主頁今日住宿：框大小不變，飯店名稱完整顯示（自動縮字＋最多兩行，不截斷） */
+.hotel-name {
+    font-size:15px; line-height:1.3; height:39px;
+    display:flex; align-items:center;
+    overflow-wrap:anywhere; word-break:break-word;
+}

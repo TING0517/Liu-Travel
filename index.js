@@ -183,6 +183,16 @@ window.deleteItineraryItem = async function () {
     }
 };
 
+// 今日住宿名稱完整顯示：框大小不變，字體自動縮小到兩行內放得下，不截斷
+function fitHotelName(el) {
+    el.style.fontSize = '15px';
+    let size = 15;
+    while (size > 11 && el.scrollHeight > el.clientHeight + 2) {
+        size -= 1;
+        el.style.fontSize = size + 'px';
+    }
+}
+
 function renderItinerary() {
     const container = document.getElementById('itinerary-container');
     if (!container) return;
@@ -194,6 +204,7 @@ function renderItinerary() {
     if (hotelEl) {
         const hotelItem = dayItems.find(i => i.type === 'hotel');
         hotelEl.innerText = hotelItem ? hotelItem.text.replace('今晚住宿：', '') : "尚未決定住宿";
+        fitHotelName(hotelEl);
     }
 
     if (dayItems.length === 0) {
