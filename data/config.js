@@ -5,7 +5,7 @@ export const trips = [
         name: '2027杭州蘇州上海之旅',
         startDate: '2027-01-30',
         endDate: '2027-02-07',
-        coverImg: './img/2027_china.jpg',
+        coverImg: './img/2027_china.svg',
         theme: 'jiangnan',
         destination: '杭州・烏鎮・蘇州・上海',
         primaryColor: '#0E6B5C',

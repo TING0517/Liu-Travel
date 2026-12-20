@@ -22,7 +22,7 @@ const ASSETS = [
   'icon.png',
   'data/config.js',
   'data/theme-manager.js',
-  'img/2027_china.jpg',
+  'img/2027_china.svg',
 ];
 
 // 安裝時立即接管
