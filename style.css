@@ -687,8 +687,8 @@ button:active, .weather-tab:active { transform: scale(0.95); }
     button:active, .weather-tab:active, .day-btn:active, .ledger-day-btn:active { transform: none; }
 }
 
-/* --- 頁首標題區主題動態：西湖水波＋燈籠微光＋梅花瓣飄落（江南行）--- */
-header.coastal-gradient > *:not(.waves-svg):not(#header-decoration) { position: relative; z-index: 1; }
+/* --- 頁首標題區主題動態：西湖水波＋右上角燈籠＋梅花瓣飄落（江南行）--- */
+header.coastal-gradient > *:not(.waves-svg):not(#header-decoration):not(.header-lantern) { position: relative; z-index: 1; }
 .waves-svg { z-index: 0; pointer-events: none; }
 /* 梅花瓣：多層柔粉/米白小圓點緩緩飄落 */
 body.theme-jiangnan header.coastal-gradient::before {
@@ -703,24 +703,41 @@ body.theme-jiangnan header.coastal-gradient::before {
     animation: petal-fall 16s linear infinite;
     opacity: 0.55;
 }
-/* 燈籠微光：頁首上方兩團朱紅暖光輕輕搖曳 */
-body.theme-jiangnan header.coastal-gradient::after {
-    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    background-image:
-        radial-gradient(ellipse 46px 34px at 12% 0%, rgba(192,57,43,0.55), rgba(192,57,43,0) 70%),
-        radial-gradient(ellipse 38px 28px at 88% 0%, rgba(192,57,43,0.45), rgba(192,57,43,0) 70%),
-        radial-gradient(ellipse 120px 70px at 12% 6%, rgba(232,180,110,0.28), rgba(232,180,110,0) 70%),
-        radial-gradient(ellipse 100px 60px at 88% 6%, rgba(232,180,110,0.22), rgba(232,180,110,0) 70%);
+/* 右上角燈籠：吊線＋金蓋＋福字燈身＋流蘇，從頁首上方垂下輕輕搖曳。
+   主頁（#main-header）有封面圖片，不放燈籠元素，也不再有紅色光暈。 */
+.header-lantern { display: none; }
+body.theme-jiangnan header.coastal-gradient:not(#main-header) .header-lantern {
+    position: absolute; top: 0; right: 18px; z-index: 2; pointer-events: none;
+    width: 52px;
+    display: flex; flex-direction: column; align-items: center;
     transform-origin: 50% 0;
-    animation: lantern-glow-sway 6s ease-in-out infinite;
+    animation: header-lantern-sway 3.8s ease-in-out infinite;
+}
+.header-lantern-string { width: 2px; height: 18px; background: rgba(255, 233, 184, 0.85); }
+.header-lantern-cap {
+    width: 22px; height: 5px; border-radius: 2px;
+    background: linear-gradient(180deg, #e8b64c, #c9962e);
+}
+.header-lantern-body {
+    width: 52px; height: 42px; border-radius: 50%;
+    background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 9px),
+        radial-gradient(ellipse at 50% 42%, #e85d4a 0%, #c0392b 58%, #96281b 100%);
+    box-shadow: 0 4px 14px rgba(150, 40, 27, 0.35), inset 0 0 10px rgba(255, 214, 150, 0.55);
+    display: flex; align-items: center; justify-content: center;
+    color: #ffe9b8; font-size: 18px; font-weight: 900; line-height: 1;
+}
+.header-lantern-tassel {
+    width: 3px; height: 16px; border-radius: 2px;
+    background: repeating-linear-gradient(180deg, #c0392b 0 3px, #e8b64c 3px 6px);
 }
 @keyframes petal-fall {
     0% { background-position: 10px -40px, 90px -90px, 150px -20px, 40px -120px; }
     100% { background-position: 70px 220px, 30px 260px, 200px 200px, 110px 280px; }
 }
-@keyframes lantern-glow-sway {
-    0%, 100% { transform: rotate(0.6deg); opacity: 0.9; }
-    50% { transform: rotate(-0.6deg); opacity: 1; }
+@keyframes header-lantern-sway {
+    0%, 100% { transform: rotate(3deg); }
+    50% { transform: rotate(-3deg); }
 }
 /* 江南行水波：米白/淡青層疊，與頁面米白底銜接（覆蓋 SVG fill 屬性） */
 body.theme-jiangnan .waves-svg .parallax > use:nth-child(1) { fill: rgba(230,239,228,0.45); }
@@ -730,6 +747,6 @@ body.theme-jiangnan .waves-svg .parallax > use:nth-child(4) { fill: #f7f1de; }
 
 @media (prefers-reduced-motion: reduce) {
     body.theme-jiangnan header.coastal-gradient::before,
-    body.theme-jiangnan header.coastal-gradient::after,
+    .header-lantern,
     .parallax > use { animation: none !important; }
 }
