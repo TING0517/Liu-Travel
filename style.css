@@ -436,3 +436,34 @@ body.theme-jiangnan .btn-accent {
     background: #c0392b;
     color: #fff;
 }
+
+/* 天氣四地點切換列 */
+.weather-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+}
+.weather-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.65rem 0.25rem;
+    border-radius: 1.25rem;
+    background: rgba(255, 255, 255, 0.75);
+    border: 2px solid transparent;
+    color: #475569;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.weather-tab-name { font-size: 0.85rem; line-height: 1.2; }
+.weather-tab-temp { font-size: 0.8rem; opacity: 0.85; }
+.weather-tab-active {
+    background: #0e6b5c;
+    border-color: #c0392b;
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(14, 107, 92, 0.35);
+}
+.weather-tab-active .weather-tab-temp { opacity: 1; }

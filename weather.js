@@ -1,5 +1,6 @@
 // --- WEATHER LOGIC ---
-// 杭州西湖 / 烏鎮 / 蘇州市 / 上海市，Open-Meteo，Asia/Shanghai
+// 上方四地點切換列（杭州西湖 / 烏鎮 / 蘇州市 / 上海市），點擊切換下方詳情
+// Open-Meteo，Asia/Shanghai
 const CITIES = [
     { name: '杭州西湖', lat: 30.2431, lng: 120.1505 },
     { name: '烏鎮', lat: 30.745, lng: 120.491 },
@@ -7,10 +8,53 @@ const CITIES = [
     { name: '上海市', lat: 31.2304, lng: 121.4737 }
 ];
 
-async function fetchWeather() {
+let selectedIndex = 0;
+try {
+    const saved = parseInt(localStorage.getItem('weatherCityIndex'), 10);
+    if (saved >= 0 && saved < CITIES.length) selectedIndex = saved;
+} catch (e) { /* localStorage 不可用時用預設第一個 */ }
+const weatherData = new Array(CITIES.length).fill(undefined); // undefined=載入中, null=失敗
+
+function renderTabs() {
+    const tabs = document.getElementById('weather-tabs');
+    if (!tabs) return;
+    tabs.innerHTML = CITIES.map((city, i) => {
+        const data = weatherData[i];
+        const temp = data && data.current ? `${Math.round(data.current.temperature_2m)}°` : '--°';
+        const icon = data && data.current ? getWeatherIcon(data.current.weather_code) : 'fa-cloud';
+        const active = i === selectedIndex;
+        return `<button type="button" role="tab" aria-selected="${active}"
+            class="weather-tab${active ? ' weather-tab-active' : ''}"
+            onclick="selectCity(${i})">
+            <span class="weather-tab-name">${city.name}</span>
+            <span class="weather-tab-temp"><i class="fas ${icon}"></i> ${temp}</span>
+        </button>`;
+    }).join('');
+}
+
+function selectCity(i) {
+    selectedIndex = i;
+    try { localStorage.setItem('weatherCityIndex', String(i)); } catch (e) { /* 忽略 */ }
+    renderTabs();
+    renderDetail();
+}
+
+function renderDetail() {
     const container = document.getElementById('weather-container');
     if (!container) return;
-    const results = await Promise.all(CITIES.map(async (city) => {
+    const city = CITIES[selectedIndex];
+    const data = weatherData[selectedIndex];
+    if (data === undefined) {
+        container.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center text-slate-400"><p class="font-bold">${city.name}天氣載入中…</p></div>`;
+        return;
+    }
+    container.innerHTML = renderCity(city, data);
+}
+
+async function fetchWeather() {
+    renderTabs();
+    renderDetail();
+    await Promise.all(CITIES.map(async (city, i) => {
         try {
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lng}`
                 + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code`
@@ -19,13 +63,14 @@ async function fetchWeather() {
                 + `&timezone=Asia%2FShanghai&forecast_days=8`;
             const res = await fetch(url);
             if (!res.ok) throw new Error(res.status);
-            return { city, data: await res.json() };
+            weatherData[i] = await res.json();
         } catch (e) {
             console.error(`Weather for ${city.name} failed`, e);
-            return { city, data: null };
+            weatherData[i] = null;
         }
+        renderTabs();
+        if (i === selectedIndex) renderDetail();
     }));
-    container.innerHTML = results.map(({ city, data }) => renderCity(city, data)).join('');
 }
 
 function renderCity(city, data) {
@@ -77,7 +122,7 @@ function renderCity(city, data) {
         </div>
         <p class="text-sm text-sky-100 font-medium mb-5">體感 ${Math.round(cur.apparent_temperature)}°C · 濕度 ${cur.relative_humidity_2m}% · 今日降雨機率 ${daily.precipitation_probability_max?.[0] ?? 0}%</p>
         <div class="pt-4 border-t border-white/20">
-            <span class="text-xs font-black text-white/50 uppercase tracking-[0.2em]">未來 24 小時</span>
+            <span class="text-xs font-black text-white/50 uppercase tracking-[0.2em]">今日逐小時</span>
             <div class="flex overflow-x-auto gap-3 pb-3 pt-3 hide-scrollbar">${hourlyHtml}</div>
         </div>
         <div class="pt-4 border-t border-white/20">
