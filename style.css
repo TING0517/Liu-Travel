@@ -703,32 +703,59 @@ body.theme-jiangnan header.coastal-gradient::before {
     animation: petal-fall 16s linear infinite;
     opacity: 0.55;
 }
-/* 右上角燈籠：吊線＋金蓋＋福字燈身＋流蘇，從頁首上方垂下輕輕搖曳。
-   主頁（#main-header）有封面圖片，不放燈籠元素，也不再有紅色光暈。 */
+/* 右上角燈籠：六角宮燈（與載入畫面圓形福字燈籠不同）——
+   吊線＋金色六角宮頂＋米白燈面「春」字與梅花＋宮燈底座＋流蘇，輕輕搖曳。
+   主頁（#main-header）有封面圖片，不放燈籠元素。 */
 .header-lantern { display: none; }
 body.theme-jiangnan header.coastal-gradient:not(#main-header) .header-lantern {
-    position: absolute; top: 0; right: 18px; z-index: 2; pointer-events: none;
-    width: 52px;
+    position: absolute; top: 0; right: 20px; z-index: 2; pointer-events: none;
+    width: 50px;
     display: flex; flex-direction: column; align-items: center;
     transform-origin: 50% 0;
     animation: header-lantern-sway 3.8s ease-in-out infinite;
+    filter: drop-shadow(0 4px 8px rgba(90, 40, 20, 0.30));
 }
-.header-lantern-string { width: 2px; height: 18px; background: rgba(255, 233, 184, 0.85); }
-.header-lantern-cap {
-    width: 22px; height: 5px; border-radius: 2px;
-    background: linear-gradient(180deg, #e8b64c, #c9962e);
+.header-lantern-string { width: 2px; height: 16px; background: rgba(255, 233, 184, 0.9); }
+/* 宮頂：金色六角屋簷（梯形＋翹角感） */
+.header-lantern-roof {
+    width: 50px; height: 12px;
+    clip-path: polygon(50% 0, 88% 55%, 100% 100%, 0 100%, 12% 55%);
+    background: linear-gradient(180deg, #f0c35c 0%, #c9962e 70%, #a87a20 100%);
 }
+/* 燈身：六角形米白燈面，朱紅邊框感＋直向宮燈骨架 */
 .header-lantern-body {
-    width: 52px; height: 42px; border-radius: 50%;
+    position: relative;
+    width: 46px; height: 50px; margin-top: -1px;
+    clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%);
     background:
-        repeating-linear-gradient(90deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 9px),
-        radial-gradient(ellipse at 50% 42%, #e85d4a 0%, #c0392b 58%, #96281b 100%);
-    box-shadow: 0 4px 14px rgba(150, 40, 27, 0.35), inset 0 0 10px rgba(255, 214, 150, 0.55);
+        repeating-linear-gradient(90deg, rgba(160, 60, 40, 0.28) 0 1.5px, transparent 1.5px 11.5px),
+        radial-gradient(ellipse at 50% 45%, #fff6df 0%, #f7e3b8 62%, #eccd8f 100%);
+    box-shadow: inset 0 0 12px rgba(232, 182, 76, 0.65);
     display: flex; align-items: center; justify-content: center;
-    color: #ffe9b8; font-size: 18px; font-weight: 900; line-height: 1;
+}
+.header-lantern-char {
+    color: #b03024; font-size: 21px; font-weight: 900; line-height: 1;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+/* 右下角小梅花：五瓣粉紅花點＋金蕊 */
+.header-lantern-plum {
+    position: absolute; right: 6px; bottom: 8px; width: 11px; height: 11px;
+    background:
+        radial-gradient(circle at 50% 50%, #e8b64c 0 1.6px, transparent 2px),
+        radial-gradient(circle at 50% 12%, #d96a7b 0 2.6px, transparent 3.2px),
+        radial-gradient(circle at 86% 38%, #d96a7b 0 2.6px, transparent 3.2px),
+        radial-gradient(circle at 72% 82%, #d96a7b 0 2.6px, transparent 3.2px),
+        radial-gradient(circle at 28% 82%, #d96a7b 0 2.6px, transparent 3.2px),
+        radial-gradient(circle at 14% 38%, #d96a7b 0 2.6px, transparent 3.2px);
+}
+/* 底座：金色倒梯形 */
+.header-lantern-base {
+    width: 34px; height: 7px; margin-top: -1px;
+    clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+    background: linear-gradient(180deg, #c9962e, #a87a20);
 }
 .header-lantern-tassel {
-    width: 3px; height: 16px; border-radius: 2px;
+    width: 3px; height: 15px; border-radius: 2px;
     background: repeating-linear-gradient(180deg, #c0392b 0 3px, #e8b64c 3px 6px);
 }
 @keyframes petal-fall {
