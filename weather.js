@@ -3,8 +3,8 @@
 // Open-Meteo，Asia/Shanghai
 const CITIES = [
     { name: '杭州西湖', lat: 30.2431, lng: 120.1505, accent: '#0e6b5c' },
-    { name: '烏鎮', lat: 30.745, lng: 120.491, accent: '#4f46e5' },
-    { name: '蘇州市', lat: 31.2989, lng: 120.5853, accent: '#be185d' },
+    { name: '烏鎮', lat: 30.745, lng: 120.491, accent: '#5b7a8c' },
+    { name: '蘇州市', lat: 31.2989, lng: 120.5853, accent: '#a85d68' },
     { name: '上海市', lat: 31.2304, lng: 121.4737, accent: '#c0392b' }
 ];
 
@@ -186,7 +186,7 @@ function renderCity(city, data) {
     </section>`;
 }
 
-// 依天氣狀況給詳情卡不同色調：晴暖金、陰灰藍、雨藍、雪白、霧灰、雷雨紫
+// 依天氣狀況給詳情卡柔和色調：與江南青綠/朱紅/米白 UI 同色系，只低調區分狀況
 function getWeatherThemeClass(code) {
     if ([0, 1].includes(code)) return 'wx-sunny';
     if ([2, 3].includes(code)) return 'wx-cloudy';

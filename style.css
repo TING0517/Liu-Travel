@@ -571,18 +571,18 @@ body.theme-jiangnan .btn-accent {
     color: #fff;
 }
 
-/* 天氣四地點切換列 */
+/* 天氣四地點切換：2x2 大格子 */
 .weather-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.5rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
 }
 .weather-tab {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.65rem 0.25rem;
+    gap: 0.3rem;
+    padding: 1.1rem 0.5rem 1rem;
     border-radius: 1.25rem;
     background: rgba(255, 255, 255, 0.75);
     border: 2px solid transparent;
@@ -592,8 +592,8 @@ body.theme-jiangnan .btn-accent {
     transition: all 0.2s ease;
     -webkit-tap-highlight-color: transparent;
 }
-.weather-tab-name { font-size: 0.85rem; line-height: 1.2; }
-.weather-tab-temp { font-size: 0.8rem; opacity: 0.85; }
+.weather-tab-name { font-size: 1.15rem; font-weight: 900; line-height: 1.2; }
+.weather-tab-temp { font-size: 1.05rem; opacity: 0.85; }
 .weather-tab-active {
     background: #0e6b5c;
     border-color: #c0392b;
@@ -649,25 +649,33 @@ button:active, .weather-tab:active { transform: scale(0.95); }
 .weather-tab-active { transform: translateY(-2px); }
 .weather-today-badge {
     display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px;
-    background: #c0392b; color: #fff; font-size: 0.62rem; font-weight: 900; line-height: 1.5;
+    background: #c0392b; color: #fff; font-size: 0.72rem; font-weight: 900; line-height: 1.5;
 }
 .weather-tab-active .weather-today-badge { background: #fff; color: #c0392b; }
 
-/* 天氣詳情：依天氣狀況換色調，不再整頁一片綠 */
+/* 天氣詳情：與江南 UI（青綠/朱紅/米白）同色系的柔和色調，狀況只低調區分 */
 .weather-detail { position: relative; overflow: hidden; transition: background 0.6s ease; }
 .weather-detail::after {
     content: ''; position: absolute; right: -70px; top: -70px; width: 220px; height: 220px;
-    border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%);
+    border-radius: 50%; background: radial-gradient(circle, rgba(253,248,238,0.28), rgba(253,248,238,0) 70%);
     animation: deco-float 9s ease-in-out infinite; pointer-events: none;
 }
-.wx-sunny { background: linear-gradient(150deg, #b45309 0%, #d97706 45%, #0e6b5c 130%) !important; }
-.wx-cloudy { background: linear-gradient(150deg, #475569 0%, #64748b 50%, #0e6b5c 135%) !important; }
-.wx-rain { background: linear-gradient(150deg, #1e3a5f 0%, #2563eb 55%, #0e6b5c 140%) !important; }
-.wx-snow { background: linear-gradient(150deg, #7dd3fc 0%, #e0f2fe 55%, #99f6e4 130%) !important; color: #164e63 !important; }
-.wx-fog { background: linear-gradient(150deg, #6b7280 0%, #9ca3af 55%, #5f7161 135%) !important; }
-.wx-storm { background: linear-gradient(150deg, #312e81 0%, #4c1d95 55%, #0a3d34 140%) !important; }
-.wx-snow .text-sky-100, .wx-snow .text-sky-200, .wx-snow .text-white\/70, .wx-snow .text-white\/50 { color: #155e75 !important; }
-.wx-snow .border-white\/20, .wx-snow .border-white\/10 { border-color: rgba(21, 94, 117, 0.25) !important; }
+/* 晴：深青綠帶一點米金暖意，不搶眼 */
+.wx-sunny { background: linear-gradient(150deg, #14584a 0%, #2e7d68 55%, #8a7a52 135%) !important; }
+/* 陰/多雲：灰青 */
+.wx-cloudy { background: linear-gradient(150deg, #3d554e 0%, #5f7a70 55%, #0e6b5c 140%) !important; }
+/* 雨：沉靜的深青藍 */
+.wx-rain { background: linear-gradient(150deg, #1d4548 0%, #33666b 55%, #0e6b5c 145%) !important; }
+/* 雪：米白霧青，深青文字 */
+.wx-snow { background: linear-gradient(150deg, #dfe9dd 0%, #f3ecd9 60%, #cfe0d2 130%) !important; color: #17453b !important; }
+/* 霧：灰綠 */
+.wx-fog { background: linear-gradient(150deg, #55665c 0%, #7d8f83 55%, #47685c 140%) !important; }
+/* 雷雨：深青帶一點暗梅紅 */
+.wx-storm { background: linear-gradient(150deg, #233f3a 0%, #4a4a52 55%, #6e3a3a 145%) !important; }
+.wx-snow .text-sky-100, .wx-snow .text-sky-200, .wx-snow .text-white\/70, .wx-snow .text-white\/50 { color: #2e5a4e !important; }
+.wx-snow .border-white\/20, .wx-snow .border-white\/10 { border-color: rgba(23, 69, 59, 0.22) !important; }
+.wx-snow .bg-white\/10 { background: rgba(14, 107, 92, 0.08) !important; }
+.wx-snow .text-white { color: #17453b !important; }
 
 @media (prefers-reduced-motion: reduce) {
     main, header.coastal-gradient, #main-header, #header-decoration,
@@ -675,4 +683,51 @@ button:active, .weather-tab:active { transform: scale(0.95); }
     .weather-detail::after { animation: none !important; }
     button, .nav-item, .weather-tab, .day-btn, .ledger-day-btn { transition: none; }
     button:active, .weather-tab:active, .day-btn:active, .ledger-day-btn:active { transform: none; }
+}
+
+/* --- 頁首標題區主題動態：西湖水波＋燈籠微光＋梅花瓣飄落（江南行）--- */
+header.coastal-gradient > *:not(.waves-svg):not(#header-decoration) { position: relative; z-index: 1; }
+.waves-svg { z-index: 0; pointer-events: none; }
+/* 梅花瓣：多層柔粉/米白小圓點緩緩飄落 */
+body.theme-jiangnan header.coastal-gradient::before {
+    content: ''; position: absolute; inset: -60px 0 0 0; z-index: 0; pointer-events: none;
+    background-image:
+        radial-gradient(circle, rgba(232,180,188,0.85) 0 3px, transparent 4px),
+        radial-gradient(circle, rgba(253,248,238,0.8) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle, rgba(217,142,155,0.7) 0 2px, transparent 3px),
+        radial-gradient(circle, rgba(232,180,188,0.6) 0 2.5px, transparent 3.5px);
+    background-size: 180px 160px, 240px 200px, 140px 130px, 300px 240px;
+    background-position: 10px -40px, 90px -90px, 150px -20px, 40px -120px;
+    animation: petal-fall 16s linear infinite;
+    opacity: 0.55;
+}
+/* 燈籠微光：頁首上方兩團朱紅暖光輕輕搖曳 */
+body.theme-jiangnan header.coastal-gradient::after {
+    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+        radial-gradient(ellipse 46px 34px at 12% 0%, rgba(192,57,43,0.55), rgba(192,57,43,0) 70%),
+        radial-gradient(ellipse 38px 28px at 88% 0%, rgba(192,57,43,0.45), rgba(192,57,43,0) 70%),
+        radial-gradient(ellipse 120px 70px at 12% 6%, rgba(232,180,110,0.28), rgba(232,180,110,0) 70%),
+        radial-gradient(ellipse 100px 60px at 88% 6%, rgba(232,180,110,0.22), rgba(232,180,110,0) 70%);
+    transform-origin: 50% 0;
+    animation: lantern-glow-sway 6s ease-in-out infinite;
+}
+@keyframes petal-fall {
+    0% { background-position: 10px -40px, 90px -90px, 150px -20px, 40px -120px; }
+    100% { background-position: 70px 220px, 30px 260px, 200px 200px, 110px 280px; }
+}
+@keyframes lantern-glow-sway {
+    0%, 100% { transform: rotate(0.6deg); opacity: 0.9; }
+    50% { transform: rotate(-0.6deg); opacity: 1; }
+}
+/* 江南行水波：米白/淡青層疊，與頁面米白底銜接（覆蓋 SVG fill 屬性） */
+body.theme-jiangnan .waves-svg .parallax > use:nth-child(1) { fill: rgba(230,239,228,0.45); }
+body.theme-jiangnan .waves-svg .parallax > use:nth-child(2) { fill: rgba(243,236,217,0.55); }
+body.theme-jiangnan .waves-svg .parallax > use:nth-child(3) { fill: rgba(253,248,238,0.7); }
+body.theme-jiangnan .waves-svg .parallax > use:nth-child(4) { fill: #f7f1de; }
+
+@media (prefers-reduced-motion: reduce) {
+    body.theme-jiangnan header.coastal-gradient::before,
+    body.theme-jiangnan header.coastal-gradient::after,
+    .parallax > use { animation: none !important; }
 }

@@ -91,6 +91,19 @@
             </div>
             <button onclick="openHotelMap()" class="bg-white text-sky-700 px-4 py-2 rounded-xl text-sm font-black shrink-0 active:scale-95 transition-all">地圖導航</button>
         </div>
+
+        <!-- 西湖水波動態（江南行）／海浪（其他旅程） -->
+        <svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto" aria-hidden="true">
+            <defs>
+                <path id="gentle-wave" d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v44h-352z" />
+            </defs>
+            <g class="parallax">
+                <use href="#gentle-wave" x="48" y="0" fill="rgba(255,255,255,0.7)" />
+                <use href="#gentle-wave" x="48" y="3" fill="rgba(255,255,255,0.5)" />
+                <use href="#gentle-wave" x="48" y="5" fill="rgba(255,255,255,0.3)" />
+                <use href="#gentle-wave" x="48" y="7" fill="#f8fafc" />
+            </g>
+        </svg>
     </header>
 
     <main id="main-content" class="px-4 mt-6">
