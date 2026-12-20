@@ -27,6 +27,16 @@ function hideLoading() {
         loading.classList.add('hidden');
     }
 }
+// 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
+function showLoadingError(msg) {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const err = overlay.querySelector('.loading-error');
+    const errText = overlay.querySelector('.loading-error-text');
+    if (errText) errText.innerHTML = msg;
+    err?.classList.remove('hidden');
+}
+
 
 // --- UI INIT ---
 function setupUI() {
@@ -72,7 +82,7 @@ function renderFlights() {
 }
 
 async function fetchItinerary() {
-    if (!db) return;
+    if (!db) { showLoadingError('這趟行程暫時讀不到，<br>請檢查網路後重新載入。'); return; }
     const q = query(collection(db, getItineraryPath()));
 
     onSnapshot(q, (snapshot) => {
@@ -82,7 +92,7 @@ async function fetchItinerary() {
         hideLoading();
     }, (err) => {
         console.error(err);
-        hideLoading();
+        showLoadingError('這趟行程暫時讀不到，<br>請檢查網路後重新載入。');
     });
 }
 

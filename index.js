@@ -43,6 +43,16 @@ function esc(s) {
 function hideLoading() {
     document.getElementById('loading-overlay')?.classList.add('hidden');
 }
+// 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
+function showLoadingError(msg) {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const err = overlay.querySelector('.loading-error');
+    const errText = overlay.querySelector('.loading-error-text');
+    if (errText) errText.innerHTML = msg;
+    err?.classList.remove('hidden');
+}
+
 
 function renderDaySelector() {
     const container = document.getElementById('day-selector');
@@ -76,14 +86,14 @@ function switchDay(day) {
 window.switchDay = switchDay;
 
 function fetchItinerary() {
-    if (!db) { hideLoading(); return; }
+    if (!db) { showLoadingError('行程暫時讀不到，<br>請檢查網路後重新載入。'); return; }
     onSnapshot(query(collection(db, getItineraryPath())), (snapshot) => {
         itineraryItems = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         renderItinerary();
         hideLoading();
     }, (err) => {
         console.error("Fetch itinerary failed", err);
-        hideLoading();
+        showLoadingError('行程暫時讀不到，<br>請檢查網路後重新載入。');
         const c = document.getElementById('itinerary-container');
         if (c) c.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center text-red-400"><p class="font-bold">行程讀取失敗<br><span class="text-xs opacity-70">請確認網路與 Firestore 規則。</span></p></div>`;
     });

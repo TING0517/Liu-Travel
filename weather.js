@@ -45,7 +45,14 @@ function renderDetail() {
     const city = CITIES[selectedIndex];
     const data = weatherData[selectedIndex];
     if (data === undefined) {
-        container.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center text-slate-400"><p class="font-bold">${city.name}天氣載入中…</p></div>`;
+        container.innerHTML = `<div class="glass-card p-10 rounded-[2.5rem] text-center">
+            <div class="travel-loader travel-loader-sm" aria-hidden="true">
+                <div class="loader-lantern"><span class="lantern-string"></span><span class="lantern-cap"></span><span class="lantern-body">福</span><span class="lantern-cap"></span><span class="lantern-tassel"></span></div>
+                <div class="loader-ripples"><span></span><span></span><span></span></div>
+            </div>
+            <p class="loading-text">正在看${city.name}的天空…</p>
+            <p class="loading-sub">雲來雲去，馬上就好</p>
+        </div>`;
         return;
     }
     container.innerHTML = renderCity(city, data);
@@ -77,7 +84,8 @@ function renderCity(city, data) {
     if (!data || !data.current) {
         return `<section class="coastal-gradient text-white rounded-[2.5rem] p-6 shadow-xl">
             <h2 class="text-2xl font-black mb-2">${city.name}</h2>
-            <p class="text-sky-100 font-medium">天氣資料暫時抓不到，請檢查網路後重新整理。</p>
+            <p class="text-sky-100 font-medium mb-4">天氣資料暫時抓不到，<br>請檢查網路後再試一次。</p>
+            <button type="button" class="loading-retry-btn" onclick="retryWeather()">重新載入天氣</button>
         </section>`;
     }
     const cur = data.current;
@@ -148,3 +156,8 @@ function getWeatherIcon(code) {
 }
 
 window.addEventListener('load', fetchWeather);
+
+window.retryWeather = function () {
+    for (let i = 0; i < weatherData.length; i++) weatherData[i] = undefined;
+    fetchWeather();
+};

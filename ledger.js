@@ -41,6 +41,16 @@ function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function hideLoading() { document.getElementById('loading-overlay')?.classList.add('hidden'); }
+// 載入失敗：留在載入畫面顯示貼切提示與重試（已載入成功後才出錯則不蓋回去）
+function showLoadingError(msg) {
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    const err = overlay.querySelector('.loading-error');
+    const errText = overlay.querySelector('.loading-error-text');
+    if (errText) errText.innerHTML = msg;
+    err?.classList.remove('hidden');
+}
+
 function formatNumber(n) { return Math.round(n).toLocaleString(); }
 
 // 各幣別換台幣的乘數
@@ -283,7 +293,7 @@ function init() {
     fetchLiveFx();
     document.getElementById('expense-form')?.addEventListener('submit', saveEntry);
     if (!db) {
-        hideLoading();
+        showLoadingError('記帳本暫時打不開，<br>請檢查網路後重新載入。');
         document.getElementById('expense-container').innerHTML = `
             <div class="glass-card p-10 rounded-3xl text-center text-amber-500">
                 <p class="font-bold text-lg mb-2">Firebase 還沒設定</p>
@@ -309,7 +319,7 @@ function init() {
         }
     }, (err) => {
         console.error("Fetch failed", err);
-        hideLoading();
+        showLoadingError('記帳本暫時打不開，<br>請檢查網路後重新載入。');
         document.getElementById('expense-container').innerHTML = `
             <div class="glass-card p-10 rounded-3xl text-center text-red-400">
                 <i class="fas fa-exclamation-triangle text-4xl mb-4"></i>
