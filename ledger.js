@@ -186,24 +186,21 @@ function renderExpenses() {
             </div>
             <div class="space-y-3">
                 ${groups[date].map(item => `
-                    <div class="glass-card expense-card p-5 rounded-[2rem] flex items-center justify-between border-white/40 shadow-sm">
+                    <div onclick="window.openExpenseDetail('${item.id}')" role="button" tabindex="0" class="glass-card expense-card p-5 rounded-[2rem] flex items-center justify-between border-white/40 shadow-sm cursor-pointer">
                         <div class="flex items-center gap-4 flex-1 min-w-0">
                             <div class="min-w-0">
                                 ${item.isOnBehalf ? `<div class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-wider mb-1.5 border border-indigo-100/50"><i class="fas fa-hand-holding-dollar mr-1"></i> 代付</div>` : ''}
-                                <h4 class="font-bold text-slate-800 truncate text-lg">${esc(item.name)}</h4>
-                                ${item.remark ? `<p class="text-xs text-slate-400 truncate">${esc(item.remark)}</p>` : ''}
+                                <h4 class="font-bold text-slate-800 text-lg break-words">${esc(item.name)}</h4>
+                                ${item.remark ? `<p class="text-xs text-slate-400 break-words">${esc(item.remark)}</p>` : ''}
                             </div>
                         </div>
-                        <div class="text-right flex items-center gap-4 ml-4">
+                        <div class="text-right ml-4 shrink-0">
                             <div>
                                 <div class="font-black ${item.isOnBehalf ? 'text-indigo-600' : 'text-slate-800'} text-xl">
                                     <span class="text-xs text-slate-400 font-bold mr-1">TWD</span> ${formatNumber(entryTwd(item))}
                                 </div>
                                 ${item.currency && item.currency !== 'TWD' ? `<div class="text-sm font-bold text-slate-400">${formatNumber(item.originalPrice)} <span class="text-[10px] uppercase font-bold">${esc(item.currency)}</span></div>` : ''}
                             </div>
-                            <button onclick="window.openEditModal('${item.id}')" class="w-10 h-10 rounded-xl bg-slate-50 text-slate-300 hover:text-sky-600 hover:bg-sky-50 transition-all active:scale-90" aria-label="編輯">
-                                <i class="fas fa-pen text-sm"></i>
-                            </button>
                         </div>
                     </div>`).join('')}
             </div>
@@ -335,13 +332,50 @@ async function saveEntry(e) {
     if (!result.skipped && result.value) { pendingExpenseId = null; window.closeModal(); }
 }
 
-window.deleteEntry = async function () {
+let detailExpenseId = null;
+window.openExpenseDetail = function (id) {
+    const item = expenses.find(e => e.id === id);
+    if (!item) return;
+    detailExpenseId = id;
+    document.getElementById('detail-name').innerText = item.name || '';
+    document.getElementById('detail-date').innerText = `${String(item.date || '').replace(/-/g, '/')}${TRIP_DATES[item.date] ? ' · ' + TRIP_DATES[item.date] : ''}`;
+    document.getElementById('detail-amount').innerText = `NT$ ${formatNumber(entryTwd(item))}`;
+    const orig = document.getElementById('detail-original');
+    if (item.currency && item.currency !== 'TWD') {
+        orig.innerText = `${formatNumber(item.originalPrice)} ${item.currency}`;
+        orig.classList.remove('hidden');
+    } else orig.classList.add('hidden');
+    document.getElementById('detail-behalf').classList.toggle('hidden', !item.isOnBehalf);
+    const remark = document.getElementById('detail-remark');
+    remark.innerText = item.remark || '';
+    remark.parentElement.classList.toggle('hidden', !item.remark);
+    const modal = document.getElementById('expense-detail-modal');
+    modal.classList.remove('hidden');
+    setTimeout(() => document.getElementById('detail-content').classList.remove('translate-y-full'), 10);
+};
+window.closeExpenseDetail = function () {
     if (isBusy('expense-save')) return;
-    const id = document.getElementById('entry-id').value;
+    document.getElementById('detail-content').classList.add('translate-y-full');
+    setTimeout(() => document.getElementById('expense-detail-modal').classList.add('hidden'), 300);
+};
+window.editFromDetail = function () {
+    const id = detailExpenseId;
+    document.getElementById('expense-detail-modal').classList.add('hidden');
+    if (id) window.openEditModal(id);
+};
+window.deleteFromDetail = function () {
+    if (detailExpenseId) window.deleteEntry(detailExpenseId);
+};
+
+window.deleteEntry = async function (directId) {
+    if (isBusy('expense-save')) return;
+    const id = directId || document.getElementById('entry-id').value;
     if (!id || !confirm("確定要刪除這筆支出嗎？")) return;
     const result = await runOnce('expense-save', [
         { el: document.getElementById('delete-btn'), label: '刪除中…' },
+        { el: document.getElementById('detail-delete-btn'), label: '刪除中…' },
         { el: document.getElementById('expense-submit-btn') },
+        { el: document.getElementById('detail-edit-btn') },
     ], async () => {
         try {
             await deleteDoc(doc(db, EXPENSE_PATH, id));
@@ -352,7 +386,7 @@ window.deleteEntry = async function () {
             return false;
         }
     });
-    if (!result.skipped && result.value) window.closeModal();
+    if (!result.skipped && result.value) { window.closeModal(); window.closeExpenseDetail(); }
 };
 
 function init() {

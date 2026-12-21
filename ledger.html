@@ -78,6 +78,23 @@
             transition: all 0.2s;
         }
 
+        input.form-input {
+            height: 3.5rem;
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        input[type="date"].form-input {
+            -webkit-appearance: none;
+            appearance: none;
+            text-align: left;
+        }
+
+        input[type="date"].form-input::-webkit-date-and-time-value {
+            text-align: left;
+        }
+
         .form-input:focus {
             background: white;
             border-color: #0077B6;
@@ -250,6 +267,39 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Expense Detail Modal：點項目進入詳細，編輯/刪除在這裡 -->
+    <div id="expense-detail-modal" class="fixed inset-0 z-[1100] hidden">
+        <div class="modal-backdrop absolute inset-0" onclick="closeExpenseDetail()"></div>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2.5rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full" id="detail-content">
+            <div class="flex justify-between items-start gap-4 mb-6">
+                <div class="min-w-0">
+                    <span id="detail-behalf" class="hidden inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-wider mb-2 border border-indigo-100/50"><i class="fas fa-hand-holding-dollar mr-1"></i> 代付</span>
+                    <h3 id="detail-name" class="text-2xl font-black text-slate-800 break-words"></h3>
+                    <p id="detail-date" class="text-sm font-bold text-slate-400 mt-1"></p>
+                </div>
+                <button onclick="closeExpenseDetail()" class="text-slate-300 hover:text-slate-500 shrink-0" aria-label="關閉">
+                    <i class="fas fa-times-circle text-2xl"></i>
+                </button>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-5 mb-4">
+                <div id="detail-amount" class="text-3xl font-black text-slate-800"></div>
+                <div id="detail-original" class="hidden text-sm font-bold text-slate-400 mt-1"></div>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-5 mb-6 hidden">
+                <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">備註</p>
+                <p id="detail-remark" class="text-slate-700 break-words"></p>
+            </div>
+            <div class="modal-actions flex flex-col gap-3">
+                <button type="button" id="detail-edit-btn" onclick="editFromDetail()" class="btn-theme-primary w-full text-white py-4 rounded-2xl font-black shadow-lg active:scale-95 transition-all">
+                    <i class="fas fa-pen mr-2"></i>編輯
+                </button>
+                <button type="button" id="detail-delete-btn" onclick="deleteFromDetail()" class="w-full bg-red-50 text-red-500 py-4 rounded-2xl font-bold active:scale-95 transition-all">
+                    <i class="fas fa-trash-alt mr-2"></i>刪除此筆
+                </button>
+            </div>
         </div>
     </div>
 

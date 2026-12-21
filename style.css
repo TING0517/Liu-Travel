@@ -351,7 +351,8 @@ input:focus {
 /* 表單兩欄並排：欄位可縮到欄寬內，時間框不再撐破重疊；同高 */
 .modal-sheet .grid > * { min-width: 0; }
 input.form-input, select.form-input { height: 3.5rem; line-height: 1.4; }
-input[type="time"].form-input { -webkit-appearance: none; appearance: none; text-align: left; }
+input[type="time"].form-input, input[type="date"].form-input { -webkit-appearance: none; appearance: none; text-align: left; box-sizing: border-box; }
+input[type="date"].form-input::-webkit-date-and-time-value { text-align: left; }
 input[type="time"].form-input::-webkit-date-and-time-value { text-align: left; }
 textarea.form-input { min-height: 6.5rem; line-height: 1.5; resize: vertical; overflow-y: auto; }
 

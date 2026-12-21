@@ -158,8 +158,8 @@ function renderExpenses() {
                     <div class="glass-card p-5 rounded-[1.8rem] flex items-center justify-between border-white/40 shadow-sm">
                         <div class="min-w-0 flex-1">
                             ${item.isOnBehalf ? `<span class="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-500 text-[9px] font-black uppercase mb-1 border border-indigo-100">代付</span>` : ''}
-                            <h4 class="font-bold text-slate-800 truncate text-lg">${item.name}</h4>
-                            ${item.remark ? `<p class="text-[11px] text-slate-400 truncate mt-0.5">${item.remark}</p>` : ''}
+                            <h4 class="font-bold text-slate-800 text-lg break-words">${item.name}</h4>
+                            ${item.remark ? `<p class="text-[11px] text-slate-400 break-words mt-0.5">${item.remark}</p>` : ''}
                         </div>
                         <div class="text-right ml-4 flex items-center gap-3">
                             <div>
