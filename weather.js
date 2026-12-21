@@ -2,7 +2,7 @@
 // 天氣地區跟著進行中旅程切換：內建旅程用 config 的 weatherCities；
 // 自訂旅程依目的地文字拆城市，用 Open-Meteo geocoding 查座標（快取 localStorage），
 // 查不到/沒填目的地時顯示提示。上方地點切換列點擊切換下方詳情。
-import { getCurrentTripId, findTrip, resolveTheme, resolveCountry } from './data/config.js';
+import { getCurrentTripId, findTrip, resolveTheme, resolveCountry, trips as builtinTrips } from './data/config.js';
 import { loaderMarkup } from './data/theme-manager.js';
 
 const tripId = getCurrentTripId();
@@ -20,14 +20,47 @@ function configCityFor(name) {
         || configCities.find(c => c.name.startsWith(name) || name.startsWith(c.name.replace(/市$/, '')))
         || null;
 }
+// 逐城市解析的內建座標對照：所有內建旅程的已知城市＋常見城市補充。
+// Open-Meteo geocoding 用中文查「烏鎮」「蘇州」「蘇州市」都查不到，
+// 「上海市」第一個中國結果還是錯地方，所以已知城市一律先用內建座標，
+// 對不上才 geocoding，單一城市失敗不影響其他城市。
+const EXTRA_KNOWN_CITIES = {
+    '杭州': [30.2741, 120.1551], '西湖': [30.2431, 120.1505],
+    '烏鎮': [30.745, 120.491], '蘇州': [31.2989, 120.5853],
+    '上海': [31.2304, 121.4737], '南京': [32.0603, 118.7969],
+    '北京': [39.9042, 116.4074], '西安': [34.3416, 108.9398],
+    '成都': [30.5728, 104.0668], '重慶': [29.563, 106.5516],
+    '廣州': [23.1291, 113.2644], '深圳': [22.5431, 114.0579],
+    '廈門': [24.4798, 118.0894], '青島': [36.0671, 120.3826],
+    '昆明': [25.0389, 102.7183], '桂林': [25.2736, 110.29],
+    '黃山': [29.7147, 118.3376], '張家界': [29.117, 110.479],
+    '哈爾濱': [45.8038, 126.535], '大連': [38.914, 121.6147],
+    '武漢': [30.5928, 114.3055], '長沙': [28.2282, 112.9388],
+    '天津': [39.3434, 117.3616], '重慶市': [29.563, 106.5516]
+};
+const KNOWN_CITIES = new Map();
+builtinTrips.forEach(t => (t.weatherCities || []).forEach(c => {
+    if (!KNOWN_CITIES.has(c.name)) KNOWN_CITIES.set(c.name, c);
+    const bare = c.name.replace(/市$/, '');
+    if (!KNOWN_CITIES.has(bare)) KNOWN_CITIES.set(bare, c);
+}));
+Object.entries(EXTRA_KNOWN_CITIES).forEach(([name, [lat, lng]]) => {
+    if (!KNOWN_CITIES.has(name)) KNOWN_CITIES.set(name, { name, lat, lng });
+});
+function knownCityFor(name) {
+    const fromConfig = configCityFor(name);
+    if (fromConfig) return { ...fromConfig, name };
+    const hit = KNOWN_CITIES.get(name) || KNOWN_CITIES.get(name.replace(/市$/, ''));
+    return hit ? { ...hit, name } : null;
+}
 let CITIES = [];
 let citiesReady = false;
 let citiesError = '';
 if (!cityNamesField.length) {
     CITIES = withAccent(configCities);
     citiesReady = CITIES.length > 0;
-} else if (cityNamesField.every(name => configCityFor(name))) {
-    CITIES = withAccent(cityNamesField.map(name => ({ ...configCityFor(name), name })));
+} else if (cityNamesField.every(name => knownCityFor(name))) {
+    CITIES = withAccent(cityNamesField.map(name => knownCityFor(name)));
     citiesReady = true;
 }
 
@@ -66,8 +99,8 @@ async function resolveCustomCities() {
     } catch (e) { /* 快取壞掉就重查 */ }
     const found = [];
     for (const name of names) {
-        const known = configCityFor(name);
-        const city = known ? { ...known, name } : await geocodeCity(name);
+        // 逐城市解析：對得上內建座標的用內建，對不上才 geocoding
+        const city = knownCityFor(name) || await geocodeCity(name);
         if (city) found.push(city); // 查不到的城市略過，不讓其他城市消失
     }
     if (found.length) {

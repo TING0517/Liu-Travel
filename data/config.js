@@ -164,7 +164,14 @@ export function getAllTrips() {
         const o = overrides.get(base.id);
         if (!o) return base;
         const merged = { ...base };
-        TRIP_OVERRIDE_FIELDS.forEach(f => { if (o[f] !== undefined) merged[f] = o[f]; });
+        TRIP_OVERRIDE_FIELDS.forEach(f => {
+            if (o[f] === undefined) return;
+            // 舊版修改旅程曾把 weatherCities 存成空陣列、timezone 存成空字串，
+            // 空值覆寫會蓋掉 config 已知座標，導致天氣城市只剩 geocoding 查得到的。
+            if (f === 'weatherCities' && (!Array.isArray(o[f]) || !o[f].length)) return;
+            if (f === 'timezone' && !o[f]) return;
+            merged[f] = o[f];
+        });
         return merged;
     });
     return [...custom, ...mergedBuiltins];
