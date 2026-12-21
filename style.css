@@ -30,6 +30,12 @@ body {
 html {
     overscroll-behavior-y: contain;
     /* 確保 html 層級也禁用 */
+    touch-action: manipulation;
+}
+/* 點擊即時回饋：消除行動瀏覽器 tap 遲滯，active 狀態立刻生效 */
+button, a, input, select, textarea, label, .nav-item, .weather-tab, .day-btn, .ledger-day-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* Disable scrolling for empty/placeholder pages */
@@ -135,6 +141,7 @@ h4 {
 
 /* 底部彈窗：可捲動、避開 iPhone 安全區，按鈕黏底可點 */
 .modal-sheet {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
     max-height: 92dvh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -279,7 +286,7 @@ input:focus {
 }
 
 .fade-in {
-    animation: fadeIn 0.4s ease-out forwards;
+    animation: fadeIn 0.2s ease-out forwards;
 }
 
 @keyframes fadeIn {
@@ -320,7 +327,7 @@ input:focus {
 
 /* --- LEDGER SPECIFIC --- */
 .expense-card {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 .modal-backdrop {
@@ -399,7 +406,7 @@ textarea.form-input { min-height: 6.5rem; line-height: 1.5; resize: vertical; ov
     justify-content: center;
     padding: 24px;
     text-align: center;
-    transition: opacity 0.45s ease-out, visibility 0.45s;
+    transition: opacity 0.25s ease-out, visibility 0.25s;
 }
 
 #loading-overlay.hidden {
@@ -623,11 +630,11 @@ body.theme-jiangnan .btn-accent {
 
 /* --- 動態感：進場、按壓、過渡（輕量 CSS，保留江南配色）--- */
 @keyframes page-enter {
-    from { opacity: 0; transform: translateY(14px); }
+    from { opacity: 0.35; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
 @keyframes card-enter {
-    from { opacity: 0; transform: translateY(16px) scale(0.985); }
+    from { opacity: 0.4; transform: translateY(8px) scale(0.995); }
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes header-pan {
@@ -642,19 +649,19 @@ body.theme-jiangnan .btn-accent {
     0%, 100% { background-position: 0% 50%; }
     50% { background-position: 100% 50%; }
 }
-main, header.coastal-gradient { animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
-header.coastal-gradient { background-size: 180% 180%; animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, gradient-flow 14s ease-in-out infinite; }
-#main-header { animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, header-pan 18s ease-in-out infinite; }
+main, header.coastal-gradient { animation: page-enter 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+header.coastal-gradient { background-size: 180% 180%; animation: page-enter 0.25s cubic-bezier(0.22, 1, 0.36, 1) both, gradient-flow 14s ease-in-out infinite; }
+#main-header { animation: page-enter 0.25s cubic-bezier(0.22, 1, 0.36, 1) both, header-pan 18s ease-in-out infinite; }
 #header-decoration { animation: deco-float 7s ease-in-out infinite; will-change: transform; }
-.glass-card { animation: card-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-#itinerary-container > *, #expense-container > *, #weather-container > * { animation: card-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-#itinerary-container > *:nth-child(2), #expense-container > *:nth-child(2) { animation-delay: 0.05s; }
-#itinerary-container > *:nth-child(3), #expense-container > *:nth-child(3) { animation-delay: 0.1s; }
-#itinerary-container > *:nth-child(4), #expense-container > *:nth-child(4) { animation-delay: 0.15s; }
-#itinerary-container > *:nth-child(5), #expense-container > *:nth-child(5) { animation-delay: 0.2s; }
-#itinerary-container > *:nth-child(n+6), #expense-container > *:nth-child(n+6) { animation-delay: 0.25s; }
-button, .nav-item, .weather-tab, .day-btn, .ledger-day-btn {
-    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+.glass-card { animation: card-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+#itinerary-container > *, #expense-container > *, #weather-container > * { animation: card-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+#itinerary-container > *:nth-child(2), #expense-container > *:nth-child(2) { animation-delay: 0.02s; }
+#itinerary-container > *:nth-child(3), #expense-container > *:nth-child(3) { animation-delay: 0.04s; }
+#itinerary-container > *:nth-child(4), #expense-container > *:nth-child(4) { animation-delay: 0.06s; }
+#itinerary-container > *:nth-child(5), #expense-container > *:nth-child(5) { animation-delay: 0.08s; }
+#itinerary-container > *:nth-child(n+6), #expense-container > *:nth-child(n+6) { animation-delay: 0.1s; }
+button, a, .nav-item, .weather-tab, .day-btn, .ledger-day-btn {
+    transition: transform 0.1s ease-out, background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
 button:active, .weather-tab:active { transform: scale(0.95); }
 .day-btn:active, .ledger-day-btn:active { transform: scale(0.94); }
@@ -675,7 +682,7 @@ button:active, .weather-tab:active { transform: scale(0.95); }
 .weather-today-pin-hidden { visibility: hidden; }
 
 /* 天氣詳情：與江南 UI（青綠/朱紅/米白）同色系的柔和色調，狀況只低調區分 */
-.weather-detail { position: relative; overflow: hidden; transition: background 0.6s ease; }
+.weather-detail { position: relative; overflow: hidden; transition: background 0.3s ease; }
 .weather-detail::after {
     content: ''; position: absolute; right: -70px; top: -70px; width: 220px; height: 220px;
     border-radius: 50%; background: radial-gradient(circle, rgba(253,248,238,0.28), rgba(253,248,238,0) 70%);
