@@ -1,7 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, onSnapshot, query, addDoc, updateDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, query, updateDoc, setDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { trips, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
+import { runOnce, isBusy, newDocId } from './data/busy.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -19,6 +20,7 @@ const mapLinks = getMapLinks(currentTrip); // 中國=高德(App深連結)+Google
 // --- GLOBALS ---
 let currentDay = 1;
 let items = [];
+let pendingItineraryId=null; // 新增行程固定文件 ID，失敗重試不重複新增
 
 const getItineraryPath = () => `${tripId}_itineraries`;
 
@@ -193,6 +195,7 @@ window.openItineraryModal=function(eventId=null){
     if(!isAdmin())return; // 行程新增/修改只有管理者
     const form=document.getElementById('itinerary-form');
     form.reset();
+    pendingItineraryId=eventId?null:newDocId('event');
     document.getElementById('event-id').value='';
     const daySelect=document.getElementById('event-day');
     daySelect.innerHTML=Array.from({length:tripDaysCount()},(_,i)=>`<option value="${i+1}">D${i+1}</option>`).join('');
@@ -222,12 +225,13 @@ window.openItineraryModal=function(eventId=null){
     setTimeout(()=>document.getElementById('itinerary-modal-content').classList.remove('translate-y-full'),10);
 };
 window.closeItineraryModal=function(){
+    if(isBusy('itinerary-save'))return;
     document.getElementById('itinerary-modal-content').classList.add('translate-y-full');
     setTimeout(()=>document.getElementById('itinerary-modal').classList.add('hidden'),300);
 };
 async function handleItinerarySubmit(e){
     e.preventDefault();
-    if(!isAdmin())return;
+    if(!isAdmin()||isBusy('itinerary-save'))return;
     if(!db){alert('Firebase 尚未設定完成。');return;}
     const id=document.getElementById('event-id').value;
     const data={day:parseInt(document.getElementById('event-day').value)||currentDay,
@@ -238,18 +242,36 @@ async function handleItinerarySubmit(e){
         remark:document.getElementById('event-remark').value.trim(),
         highlight:document.getElementById('event-highlight').checked,
         updatedAt:Timestamp.now()};
-    try{
-        if(id)await updateDoc(doc(db,getItineraryPath(),id),data);
-        else{data.createdAt=Timestamp.now();await addDoc(collection(db,getItineraryPath()),data);}
-        window.closeItineraryModal();window.switchDay(data.day);
-    }catch(err){console.error(err);alert('儲存失敗，請檢查網路或 Firebase 規則（歷史旅程的 collection 目前可能唯讀）。');}
+    const result=await runOnce('itinerary-save',[
+        {el:document.getElementById('itinerary-submit-btn'),label:'儲存中…'},
+        {el:document.getElementById('event-delete-btn')},
+        {el:document.getElementById('itinerary-cancel-btn')},
+    ],async()=>{
+        try{
+            if(id)await updateDoc(doc(db,getItineraryPath(),id),data);
+            else{
+                if(!pendingItineraryId)pendingItineraryId=newDocId('event');
+                data.createdAt=Timestamp.now();
+                await setDoc(doc(db,getItineraryPath(),pendingItineraryId),data,{merge:true});
+            }
+            return true;
+        }catch(err){console.error(err);alert('儲存失敗，請檢查網路或 Firebase 規則（歷史旅程的 collection 目前可能唯讀）。');return false;}
+    });
+    if(!result.skipped&&result.value){pendingItineraryId=null;window.closeItineraryModal();window.switchDay(data.day);}
 }
 window.deleteItineraryItem=async function(){
-    if(!isAdmin())return;
+    if(!isAdmin()||isBusy('itinerary-save'))return;
     const id=document.getElementById('event-id').value;
     if(!id||!confirm('確定要刪除這項行程嗎？'))return;
-    try{await deleteDoc(doc(db,getItineraryPath(),id));window.closeItineraryModal();}
-    catch(err){console.error(err);alert('刪除失敗，請檢查網路或 Firebase 規則。');}
+    const result=await runOnce('itinerary-save',[
+        {el:document.getElementById('event-delete-btn'),label:'刪除中…'},
+        {el:document.getElementById('itinerary-submit-btn')},
+        {el:document.getElementById('itinerary-cancel-btn')},
+    ],async()=>{
+        try{await deleteDoc(doc(db,getItineraryPath(),id));return true;}
+        catch(err){console.error(err);alert('刪除失敗，請檢查網路或 Firebase 規則。');return false;}
+    });
+    if(!result.skipped&&result.value)window.closeItineraryModal();
 };
 
 // --- INIT ---

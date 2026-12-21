@@ -187,7 +187,7 @@
                 </label>
                 <label id="trip-set-current-row" class="flex items-center gap-2 font-bold text-slate-600"><input id="trip-set-current" type="checkbox" checked> 新增後設為進行中旅程</label>
                 <div class="modal-actions flex gap-3 pt-2">
-                    <button type="button" onclick="closeTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
+                    <button type="button" id="trip-cancel-btn" onclick="closeTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
                     <button type="submit" id="trip-submit-btn" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-2xl">新增旅程</button>
                 </div>
                 <button type="button" id="trip-delete-btn" onclick="handleDeleteTrip(editingTripId)" class="hidden w-full text-red-500 font-black py-3 rounded-2xl active:scale-95 transition-all"><i class="fas fa-trash mr-1"></i>刪除旅程</button>
@@ -229,8 +229,8 @@
                 </label>
                 <p id="delete-trip-error" class="hidden text-red-500 font-bold text-sm">密碼錯誤，未刪除旅程。</p>
                 <div class="modal-actions flex gap-3 pt-2">
-                    <button type="button" onclick="closeDeleteTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
-                    <button type="submit" class="flex-1 bg-red-500 text-white font-black py-3 rounded-2xl">確認刪除</button>
+                    <button type="button" id="delete-trip-cancel-btn" onclick="closeDeleteTripModal()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
+                    <button type="submit" id="delete-trip-submit-btn" class="flex-1 bg-red-500 text-white font-black py-3 rounded-2xl">確認刪除</button>
                 </div>
             </form>
         </div>
@@ -243,6 +243,7 @@
     <script type="module">
         import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync, isAdmin, setAdmin, verifyAdminPassword, parseWeatherCityNames, ADMIN_PASSWORD_HASH } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
+        import { runOnce, isBusy } from './data/busy.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
         import { getFirestore, collection, doc, setDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
         import { firebaseConfig } from './firebase-config.js';
@@ -299,7 +300,7 @@
                             ${t.id===currentId?
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
-                                `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
+                                `<button onclick="handleSetCurrent('${t.id}',this)" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
                         </div>`:''}
                     </div>
                 </div>`).join('');
@@ -342,13 +343,24 @@
         }
         window.handleViewTrip=(id)=>{window.location.href=`history_index.html?tripId=${id}`;};
         window.handleViewLedger=(id)=>{window.location.href=`history_ledger.html?tripId=${id}`;};
-        window.handleSetCurrent=async(id)=>{
-            if(!isAdmin())return;
-            setCurrentTripId(id);
-            applyTheme(id);
-            renderTrips();
-            const ok=await saveCloudCurrentTrip(id);
-            alert(ok?'已設為進行中旅程，所有裝置開啟後都會切換到這趟旅程。':'已在這台裝置設為進行中，但同步到雲端失敗，其他裝置可能還沒切換。');
+        window.handleSetCurrent=async(id,btn)=>{
+            if(!isAdmin()||isBusy('set-current'))return;
+            const result=await runOnce('set-current',[
+                {el:btn,label:'設定中…'},
+                ...[...document.querySelectorAll('button[onclick^="handleSetCurrent"]')].filter(el=>el!==btn).map(el=>({el})),
+            ],async()=>{
+                setCurrentTripId(id);
+                applyTheme(id);
+                return await saveCloudCurrentTrip(id);
+            });
+            if(result.skipped)return;
+            if(result.value){
+                renderTrips();
+                alert('已設為進行中旅程，所有裝置開啟後都會切換到這趟旅程。');
+            }else{
+                // 失敗不重繪清單，按鈕恢復原狀可直接再按一次重試同步
+                alert('已在這台裝置設為進行中，但同步到雲端失敗，請再按一次「設為進行中」重試。');
+            }
         };
         // 刪除保護：需輸入正確密碼才刪除（程式只存密碼雜湊，介面不顯示密碼）
         const DELETE_PASSWORD_HASH=ADMIN_PASSWORD_HASH;
@@ -384,10 +396,10 @@
             document.getElementById('delete-trip-modal').classList.remove('hidden');
             setTimeout(()=>document.getElementById('delete-trip-password').focus(),50);
         };
-        window.closeDeleteTripModal=()=>{deletingTripId=null;document.getElementById('delete-trip-modal').classList.add('hidden');};
+        window.closeDeleteTripModal=()=>{if(isBusy('trip-delete'))return;deletingTripId=null;document.getElementById('delete-trip-modal').classList.add('hidden');};
         async function handleDeleteTripSubmit(e){
             e.preventDefault();
-            if(!deletingTripId)return;
+            if(!deletingTripId||isBusy('trip-delete'))return;
             const input=document.getElementById('delete-trip-password').value.trim();
             if(await sha256Hex(input)!==DELETE_PASSWORD_HASH){
                 document.getElementById('delete-trip-error').classList.remove('hidden');
@@ -395,24 +407,41 @@
                 return;
             }
             const id=deletingTripId;
-            window.closeDeleteTripModal();
-            window.closeTripModal();
-            const deletedAt=addDeletedTripId(id);
-            saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
-            if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
-            applyTheme(getCurrentTripId());
-            renderTrips();
-            // 不直接刪雲端文件，改寫墓碑，其他裝置同步時才知道要移除本機那份
-            try{
-                if(db){await setDoc(doc(db,'app_trips',id),{id,deleted:true,updatedAt:deletedAt});markTripSynced(id);}
-            }catch(err){console.error(err);alert('旅程已從這台裝置刪除，但刪除同步到雲端失敗：其他裝置可能還看得到，下次開啟歷史頁會自動補同步。');}
+            const result=await runOnce('trip-delete',[
+                {el:document.getElementById('delete-trip-submit-btn'),label:'刪除中…'},
+                {el:document.getElementById('delete-trip-cancel-btn')},
+            ],async()=>{
+                const deletedAt=addDeletedTripId(id);
+                saveCustomTrips(getCustomTrips().filter(t=>t.id!==id));
+                if(getCurrentTripId()===id)localStorage.removeItem('currentTripId');
+                // 不直接刪雲端文件，改寫墓碑，其他裝置同步時才知道要移除本機那份
+                try{
+                    if(db){await setDoc(doc(db,'app_trips',id),{id,deleted:true,updatedAt:deletedAt});markTripSynced(id);}
+                    return true;
+                }catch(err){console.error(err);return false;}
+            });
+            if(result.skipped)return;
+            if(result.value){
+                deletingTripId=null;
+                document.getElementById('delete-trip-modal').classList.add('hidden');
+                window.closeTripModal();
+                applyTheme(getCurrentTripId());
+                renderTrips();
+            }else{
+                // 保留彈窗與密碼，按鈕已恢復，可直接再按確認刪除重試同步
+                applyTheme(getCurrentTripId());
+                renderTrips();
+                alert('旅程已從這台裝置刪除，但刪除同步到雲端失敗：請再按一次「確認刪除」重試，其他裝置才會同步移除。');
+            }
         }
 
         let editingTripId=null;
+        let pendingSetCurrentTripId=null; // 新增旅程勾選設為進行中，同步失敗重試時仍要補設定
         Object.defineProperty(window,'editingTripId',{get:()=>editingTripId});
         window.openTripModal=()=>{
-            if(!isAdmin())return;
+            if(!isAdmin()||isBusy('trip-save'))return;
             editingTripId=null;
+            pendingSetCurrentTripId=null;
             document.getElementById('trip-form').reset();
             document.getElementById('trip-modal-title').innerText='新增旅程';
             document.getElementById('trip-submit-btn').innerText='新增旅程';
@@ -422,7 +451,8 @@
             document.getElementById('trip-modal').classList.remove('hidden');
         };
         window.handleEditTrip=(id)=>{
-            if(!isAdmin())return;
+            if(!isAdmin()||isBusy('trip-save'))return;
+            pendingSetCurrentTripId=null;
             const t=getAllTrips().find(x=>x.id===id);
             if(!t)return;
             editingTripId=id;
@@ -439,7 +469,7 @@
             document.getElementById('trip-delete-btn').classList.toggle('hidden', trips.some(x=>x.id===id));
             document.getElementById('trip-modal').classList.remove('hidden');
         };
-        window.closeTripModal=()=>document.getElementById('trip-modal').classList.add('hidden');
+        window.closeTripModal=()=>{if(isBusy('trip-save'))return;pendingSetCurrentTripId=null;document.getElementById('trip-modal').classList.add('hidden');};
 
         async function syncTripsFromCloud(){
             if(!db)return;
@@ -468,7 +498,7 @@
 
         async function handleAddTrip(e){
             e.preventDefault();
-            if(!isAdmin())return;
+            if(!isAdmin()||isBusy('trip-save'))return;
             const name=document.getElementById('trip-name-input').value.trim();
             const startDate=document.getElementById('trip-start').value;
             const endDate=document.getElementById('trip-end').value;
@@ -518,18 +548,39 @@
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
                     fxRate:(fxDefaults[currency]||[1,'multiply'])[0],fxOperator:(fxDefaults[currency]||[1,'multiply'])[1],icon:th.icon,flights:[],updatedAt:Date.now()};
                 saveCustomTrips([trip,...getCustomTrips()]);
-                if(document.getElementById('trip-set-current').checked){setCurrentTripId(id);saveCloudCurrentTrip(id);}
+                if(document.getElementById('trip-set-current').checked)pendingSetCurrentTripId=id;
+                editingTripId=id; // 同步失敗重試時改走編輯同一筆，不會重複新增旅程
             }
             const id=trip.id;
-            window.closeTripModal();
             applyTheme(getCurrentTripId());
             renderTrips();
-            // 同步到 Firestore app_trips；規則未開放時友善提示（本機已儲存）
-            try{
-                if(db){await setDoc(doc(db,'app_trips',id),trip);markTripSynced(id);const dm=getDeletedTripMap();if(dm[id]){delete dm[id];saveDeletedTripMap(dm);}}
-            }catch(err){
-                console.error(err);
-                alert('旅程已存在這台裝置，但同步到雲端失敗：Firebase 規則尚未開放 app_trips 寫入。請在 Firebase 規則加上 app_trips 的讀寫權限後，其他裝置才看得到這趟旅程的最新內容。');
+            // 同步到 Firestore app_trips；儲存中停用按鈕防連點，失敗保留彈窗可重試
+            const result=await runOnce('trip-save',[
+                {el:document.getElementById('trip-submit-btn'),label:'儲存中…'},
+                {el:document.getElementById('trip-cancel-btn')},
+                {el:document.getElementById('trip-delete-btn')},
+            ],async()=>{
+                try{
+                    if(db){
+                        await setDoc(doc(db,'app_trips',id),trip);
+                        markTripSynced(id);
+                        const dm=getDeletedTripMap();if(dm[id]){delete dm[id];saveDeletedTripMap(dm);}
+                    }
+                    if(pendingSetCurrentTripId===id){
+                        setCurrentTripId(id);
+                        if(db&&!await saveCloudCurrentTrip(id))throw new Error('set current sync failed');
+                    }
+                    return true;
+                }catch(err){console.error(err);return false;}
+            });
+            if(result.skipped)return;
+            if(result.value){
+                pendingSetCurrentTripId=null;
+                window.closeTripModal();
+                applyTheme(getCurrentTripId());
+                renderTrips();
+            }else{
+                alert('旅程已存在這台裝置，但同步到雲端失敗：請檢查網路或 Firebase 規則（app_trips 需開放讀寫），再按一次儲存重試。');
             }
         }
 

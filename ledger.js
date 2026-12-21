@@ -1,7 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { trips, getCurrentTripId, findTrip } from './data/config.js';
+import { runOnce, isBusy, newDocId } from './data/busy.js';
 
 let db;
 try {
@@ -26,6 +27,7 @@ const savedFx = parseFloat(localStorage.getItem(`fxRate_${tripId}`));
 if (savedFx > 0) fxRate = savedFx;
 
 let expenses = [];
+let pendingExpenseId = null; // 新增記帳固定文件 ID，失敗重試不重複新增
 let currentCurrency = MAIN_CURRENCY;
 let activeFilterDate = 'all';
 let initialLoadDone = false;
@@ -232,6 +234,7 @@ window.openModal = function () {
     const modal = document.getElementById('expense-modal');
     const content = document.getElementById('modal-content');
     document.getElementById('expense-form').reset();
+    pendingExpenseId = newDocId('expense');
     document.getElementById('entry-id').value = '';
     const today = new Date();
     const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -249,6 +252,7 @@ window.openEditModal = function (id) {
     if (!item) return;
     window.openModal();
     document.getElementById('modal-title').innerText = "編輯支出內容";
+    pendingExpenseId = null;
     document.getElementById('entry-id').value = item.id;
     document.getElementById('entry-date').value = item.date;
     document.getElementById('entry-name').value = item.name || '';
@@ -260,6 +264,7 @@ window.openEditModal = function (id) {
 };
 
 window.closeModal = function () {
+    if (isBusy('expense-save')) return;
     const modal = document.getElementById('expense-modal');
     const content = document.getElementById('modal-content');
     content.classList.add('translate-y-full');
@@ -292,6 +297,7 @@ window.setFilterDate = function (date) {
 
 async function saveEntry(e) {
     e.preventDefault();
+    if (isBusy('expense-save')) return;
     if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const id = document.getElementById('entry-id').value;
     const inputPrice = parseFloat(document.getElementById('entry-price').value);
@@ -308,26 +314,45 @@ async function saveEntry(e) {
         isOnBehalf: document.getElementById('entry-behalf').checked,
         updatedAt: Timestamp.now()
     };
-    try {
-        if (id) await updateDoc(doc(db, EXPENSE_PATH, id), data);
-        else { data.createdAt = Timestamp.now(); await addDoc(collection(db, EXPENSE_PATH), data); }
-        window.closeModal();
-    } catch (err) {
-        console.error("Save failed", err);
-        alert("資料儲存失敗，請檢查網路與 Firestore 規則。");
-    }
+    const result = await runOnce('expense-save', [
+        { el: document.getElementById('expense-submit-btn'), label: '儲存中…' },
+        { el: document.getElementById('delete-btn') },
+    ], async () => {
+        try {
+            if (id) await updateDoc(doc(db, EXPENSE_PATH, id), data);
+            else {
+                if (!pendingExpenseId) pendingExpenseId = newDocId('expense');
+                data.createdAt = Timestamp.now();
+                await setDoc(doc(db, EXPENSE_PATH, pendingExpenseId), data, { merge: true });
+            }
+            return true;
+        } catch (err) {
+            console.error("Save failed", err);
+            alert("資料儲存失敗，請檢查網路與 Firestore 規則。");
+            return false;
+        }
+    });
+    if (!result.skipped && result.value) { pendingExpenseId = null; window.closeModal(); }
 }
 
 window.deleteEntry = async function () {
+    if (isBusy('expense-save')) return;
     const id = document.getElementById('entry-id').value;
     if (!id || !confirm("確定要刪除這筆支出嗎？")) return;
-    try {
-        await deleteDoc(doc(db, EXPENSE_PATH, id));
-        window.closeModal();
-    } catch (err) {
-        console.error("Delete failed", err);
-        alert("刪除失敗，請檢查網路與 Firestore 規則。");
-    }
+    const result = await runOnce('expense-save', [
+        { el: document.getElementById('delete-btn'), label: '刪除中…' },
+        { el: document.getElementById('expense-submit-btn') },
+    ], async () => {
+        try {
+            await deleteDoc(doc(db, EXPENSE_PATH, id));
+            return true;
+        } catch (err) {
+            console.error("Delete failed", err);
+            alert("刪除失敗，請檢查網路與 Firestore 規則。");
+            return false;
+        }
+    });
+    if (!result.skipped && result.value) window.closeModal();
 };
 
 function init() {

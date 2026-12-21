@@ -1,7 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, query, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
+import { runOnce, isBusy, newDocId } from './data/busy.js';
 
 let db;
 try {
@@ -13,6 +14,7 @@ try {
 
 let currentDay = 1;
 let itineraryItems = [];
+let pendingItineraryId = null; // 新增行程固定文件 ID，失敗重試不重複新增
 const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
 const mapLinks = getMapLinks(currentTrip); // 中國=高德(App深連結)+Google美食，韓國=Naver，其他=Google
@@ -124,6 +126,7 @@ window.openItineraryModal = function (eventId = null) {
     const title = document.getElementById('itinerary-modal-title');
     const delBtn = document.getElementById('event-delete-btn');
     form.reset();
+    pendingItineraryId = eventId ? null : newDocId('event');
     document.getElementById('event-id').value = '';
     document.getElementById('event-day').value = currentDay;
     if (eventId) {
@@ -152,6 +155,7 @@ window.openItineraryModal = function (eventId = null) {
 };
 
 window.closeItineraryModal = function () {
+    if (isBusy('itinerary-save')) return; // 儲存中不關閉，避免重開重複操作
     const modal = document.getElementById('itinerary-modal');
     const content = document.getElementById('itinerary-modal-content');
     content.classList.add('translate-y-full');
@@ -160,7 +164,7 @@ window.closeItineraryModal = function () {
 
 async function handleItinerarySubmit(e) {
     e.preventDefault();
-    if (!isAdmin()) return;
+    if (!isAdmin() || isBusy('itinerary-save')) return;
     if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const id = document.getElementById('event-id').value;
     const data = {
@@ -173,28 +177,49 @@ async function handleItinerarySubmit(e) {
         highlight: document.getElementById('event-highlight').checked,
         updatedAt: Timestamp.now()
     };
-    try {
-        if (id) await updateDoc(doc(db, getItineraryPath(), id), data);
-        else { data.createdAt = Timestamp.now(); await addDoc(collection(db, getItineraryPath()), data); }
+    const result = await runOnce('itinerary-save', [
+        { el: document.getElementById('itinerary-submit-btn'), label: '儲存中…' },
+        { el: document.getElementById('event-delete-btn') },
+    ], async () => {
+        try {
+            if (id) await updateDoc(doc(db, getItineraryPath(), id), data);
+            else {
+                if (!pendingItineraryId) pendingItineraryId = newDocId('event');
+                data.createdAt = Timestamp.now();
+                await setDoc(doc(db, getItineraryPath(), pendingItineraryId), data, { merge: true });
+            }
+            return true;
+        } catch (err) {
+            console.error("Save itinerary failed", err);
+            alert("儲存失敗，請檢查網路或 Firebase 規則。");
+            return false;
+        }
+    });
+    if (!result.skipped && result.value) {
+        pendingItineraryId = null;
         window.closeItineraryModal();
         switchDay(data.day);
-    } catch (err) {
-        console.error("Save itinerary failed", err);
-        alert("儲存失敗，請檢查網路或 Firebase 規則。");
     }
 }
 
 window.deleteItineraryItem = async function () {
-    if (!isAdmin()) return;
+    if (!isAdmin() || isBusy('itinerary-save')) return;
     const id = document.getElementById('event-id').value;
     if (!id || !confirm("確定要刪除這項行程嗎？")) return;
-    try {
-        await deleteDoc(doc(db, getItineraryPath(), id));
-        window.closeItineraryModal();
-    } catch (err) {
-        console.error("Delete failed", err);
-        alert("刪除失敗，請檢查網路或 Firebase 規則。");
-    }
+    const result = await runOnce('itinerary-save', [
+        { el: document.getElementById('event-delete-btn'), label: '刪除中…' },
+        { el: document.getElementById('itinerary-submit-btn') },
+    ], async () => {
+        try {
+            await deleteDoc(doc(db, getItineraryPath(), id));
+            return true;
+        } catch (err) {
+            console.error("Delete failed", err);
+            alert("刪除失敗，請檢查網路或 Firebase 規則。");
+            return false;
+        }
+    });
+    if (!result.skipped && result.value) window.closeItineraryModal();
 };
 
 // 今日住宿名稱完整顯示：字體明顯放大，太長時自動縮小到兩行內放得下，不截斷
@@ -295,36 +320,45 @@ window.openHotelModal = function () {
     setTimeout(() => document.getElementById('hotel-modal-content').classList.remove('translate-y-full'), 10);
 };
 window.closeHotelModal = function () {
+    if (isBusy('hotel-save')) return;
     document.getElementById('hotel-modal-content').classList.add('translate-y-full');
     setTimeout(() => document.getElementById('hotel-modal').classList.add('hidden'), 300);
 };
 async function handleHotelSubmit(e) {
     e.preventDefault();
-    if (!isAdmin()) return;
+    if (!isAdmin() || isBusy('hotel-save')) return;
     if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const name = document.getElementById('hotel-name-input').value.trim();
     let start = parseInt(document.getElementById('hotel-start-day').value) || currentDay;
     let end = parseInt(document.getElementById('hotel-end-day').value) || start;
     if (!name) return;
     if (end < start) [start, end] = [end, start];
-    try {
-        for (let day = start; day <= end; day++) {
-            const existing = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
-                .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
-            if (existing) {
-                await updateDoc(doc(db, getItineraryPath(), existing.id), { text: name, updatedAt: Timestamp.now() });
-            } else {
-                await addDoc(collection(db, getItineraryPath()), {
-                    day, time: '15:00', text: name, stay: '', type: 'hotel', remark: '', highlight: false,
-                    createdAt: Timestamp.now(), updatedAt: Timestamp.now()
-                });
+    const result = await runOnce('hotel-save', [
+        { el: document.getElementById('hotel-submit-btn'), label: '儲存中…' },
+        { el: document.getElementById('hotel-cancel-btn') },
+    ], async () => {
+        try {
+            for (let day = start; day <= end; day++) {
+                const existing = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
+                    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
+                if (existing) {
+                    await updateDoc(doc(db, getItineraryPath(), existing.id), { text: name, updatedAt: Timestamp.now() });
+                } else {
+                    // 固定文件 ID：中途失敗重試時寫同一份，不會同一天多一筆住宿
+                    await setDoc(doc(db, getItineraryPath(), `hotel_${tripId}_day${day}`), {
+                        day, time: '15:00', text: name, stay: '', type: 'hotel', remark: '', highlight: false,
+                        createdAt: Timestamp.now(), updatedAt: Timestamp.now()
+                    }, { merge: true });
+                }
             }
+            return true;
+        } catch (err) {
+            console.error("Save hotel failed", err);
+            alert("儲存住宿失敗，請檢查網路或 Firebase 規則。");
+            return false;
         }
-        window.closeHotelModal();
-    } catch (err) {
-        console.error("Save hotel failed", err);
-        alert("儲存住宿失敗，請檢查網路或 Firebase 規則。");
-    }
+    });
+    if (!result.skipped && result.value) window.closeHotelModal();
 }
 
 window.openHotelMap = () => {

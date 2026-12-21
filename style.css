@@ -1322,3 +1322,7 @@ body.theme-jiangnan header.coastal-gradient::after {
 .day-btn span, .ledger-day-btn span { font-size: 14px; }
 .loading-sub { font-size: 1rem; }
 .form-input { font-size: 17px; }
+
+/* 儲存中按鈕：停用且半透明，避免等待時連點重複儲存 */
+button:disabled { opacity: .55; pointer-events: none; }
+button.is-busy { cursor: wait; }

@@ -196,7 +196,7 @@
                     <textarea id="event-remark" class="form-input" rows="3" placeholder="備註（可選）"></textarea>
                 </div>
                 <div class="modal-actions pt-6 flex flex-col gap-3">
-                    <button type="submit"
+                    <button type="submit" id="itinerary-submit-btn"
                         class="w-full bg-slate-800 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存行程</button>
                     <button type="button" id="event-delete-btn" onclick="deleteItineraryItem()"
                         class="w-full bg-red-50 text-red-500 py-4 rounded-2xl font-bold active:scale-95 transition-all hidden">刪除此行程</button>
@@ -230,8 +230,8 @@
                 </div>
                 <p class="text-sm text-slate-400 font-bold">儲存後，範圍內每一天的住宿都會改成這間飯店，並同步到所有裝置。</p>
                 <div class="modal-actions pt-4 flex gap-3">
-                    <button type="button" onclick="closeHotelModal()" class="flex-1 bg-slate-100 font-black py-4 rounded-2xl active:scale-95 transition-all">取消</button>
-                    <button type="submit" class="btn-theme-primary flex-1 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存住宿</button>
+                    <button type="button" id="hotel-cancel-btn" onclick="closeHotelModal()" class="flex-1 bg-slate-100 font-black py-4 rounded-2xl active:scale-95 transition-all">取消</button>
+                    <button type="submit" id="hotel-submit-btn" class="btn-theme-primary flex-1 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存住宿</button>
                 </div>
             </form>
         </div>
