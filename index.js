@@ -108,6 +108,14 @@ function fetchItinerary() {
     });
 }
 
+
+function autoGrowRemark() {
+    const r = document.getElementById('event-remark');
+    if (!r) return;
+    r.style.height = 'auto';
+    r.style.height = Math.min(Math.max(r.scrollHeight, 104), 240) + 'px';
+}
+
 window.openItineraryModal = function (eventId = null) {
     if (!isAdmin()) return; // 行程新增/修改只有管理者
     const modal = document.getElementById('itinerary-modal');
@@ -137,6 +145,9 @@ window.openItineraryModal = function (eventId = null) {
         delBtn.classList.add('hidden');
     }
     modal.classList.remove('hidden');
+    const remarkEl = document.getElementById('event-remark');
+    if (remarkEl) remarkEl.oninput = autoGrowRemark;
+    requestAnimationFrame(autoGrowRemark);
     setTimeout(() => content.classList.remove('translate-y-full'), 10);
 };
 

@@ -188,6 +188,7 @@ function tripDaysCount(){
     const end=new Date(currentTrip.endDate+'T00:00:00');
     return Math.max(1,Math.floor((end-start)/86400000)+1);
 }
+function autoGrowRemark(){const r=document.getElementById('event-remark');if(!r)return;r.style.height='auto';r.style.height=Math.min(Math.max(r.scrollHeight,104),240)+'px';}
 window.openItineraryModal=function(eventId=null){
     if(!isAdmin())return; // 行程新增/修改只有管理者
     const form=document.getElementById('itinerary-form');
@@ -216,6 +217,8 @@ window.openItineraryModal=function(eventId=null){
         delBtn.classList.add('hidden');
     }
     document.getElementById('itinerary-modal').classList.remove('hidden');
+    const remarkEl=document.getElementById('event-remark');if(remarkEl)remarkEl.oninput=autoGrowRemark;
+    requestAnimationFrame(autoGrowRemark);
     setTimeout(()=>document.getElementById('itinerary-modal-content').classList.remove('translate-y-full'),10);
 };
 window.closeItineraryModal=function(){
