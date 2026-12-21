@@ -1,4 +1,5 @@
-import { getCurrentTripId, findTrip, resolveTheme } from './config.js';
+import { getCurrentTripId, findTrip, resolveTheme, trips, getCustomTrips, saveCustomTrips, mergeTripSync, setCurrentTripId } from './config.js';
+import { firebaseConfig } from '../firebase-config.js';
 
 /**
  * 主題依進行中旅程切換：
@@ -325,6 +326,64 @@ function currentPageTripId() {
 // module deferred 執行時 body 已存在，立即套用避免載入畫面閃到舊主題
 applyTheme(currentPageTripId());
 
+// ===== 雲端同步：進行中旅程由管理者訂定，所有裝置以雲端為準 =====
+// 管理者在歷史頁設定進行中旅程時寫入 Firestore app_trips/__settings；
+// 各裝置開啟/喚醒時讀 app_trips（旅程清單＋設定），本機 localStorage 只作快取/離線 fallback。
+// 雲端進行中旅程與本機不同時更新本機並重載整頁（歷史指定 tripId 的頁面不重載）。
+function firestoreValue(v) {
+    if (!v || typeof v !== 'object') return v;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('nullValue' in v) return null;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(firestoreValue);
+    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, firestoreValue(x)]));
+    return null;
+}
+let cloudSyncAt = 0;
+export async function syncCloudState() {
+    if (Date.now() - cloudSyncAt < 60000) return;
+    cloudSyncAt = Date.now();
+    try {
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/(default)/documents/app_trips?pageSize=100`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const cloud = (data.documents || []).map(d => ({
+            id: decodeURIComponent(d.name.split('/').pop()),
+            ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, firestoreValue(v)]))
+        }));
+        const settings = cloud.find(t => t.id === '__settings' || t.docType === 'settings');
+        let localDeleted = {}, syncedIds = [];
+        try {
+            const raw = JSON.parse(localStorage.getItem('deletedTripIds') || '{}');
+            localDeleted = Array.isArray(raw) ? Object.fromEntries(raw.map(id => [id, Date.now()])) : raw;
+            syncedIds = JSON.parse(localStorage.getItem('syncedTripIds') || '[]');
+        } catch (e) { /* 忽略 */ }
+        const local = getCustomTrips();
+        const result = mergeTripSync({ local, cloud, localDeleted, syncedIds, builtinIds: trips.map(t => t.id) });
+        localStorage.setItem('deletedTripIds', JSON.stringify(result.deletedMap));
+        localStorage.setItem('syncedTripIds', JSON.stringify(result.syncedIds));
+        const tripsChanged = JSON.stringify(result.merged) !== JSON.stringify(local);
+        if (tripsChanged) saveCustomTrips(result.merged);
+        const cloudCurrentId = settings && settings.currentTripId;
+        const urlTripId = new URLSearchParams(location.search).get('tripId');
+        if (cloudCurrentId && cloudCurrentId !== localStorage.getItem('currentTripId')) {
+            setCurrentTripId(cloudCurrentId);
+            if (!urlTripId) { location.reload(); return; }
+        }
+        if (tripsChanged && !urlTripId && appliedTripId) {
+            // 進行中旅程資料被雲端更新（名稱/封面/天氣城市等）就重載套用，避免畫面停在舊資料
+            const before = JSON.stringify(local.find(t => t.id === appliedTripId) || null);
+            const after = JSON.stringify(result.merged.find(t => t.id === appliedTripId) || null);
+            if (before !== after) location.reload();
+        }
+    } catch (e) { /* 離線或讀取失敗：用本機快取，不打擾使用者 */ }
+}
+syncCloudState();
+
 // 切換進行中旅程後，頁面喚醒/重開要套新主題：
 // 若進行中旅程已變更（且本頁不是指定 tripId 的歷史頁），重新載入整頁讓資料與主題一起切換
 function checkTripChanged() {
@@ -334,5 +393,5 @@ function checkTripChanged() {
 }
 window.addEventListener('pageshow', checkTripChanged);
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkTripChanged();
+    if (document.visibilityState === 'visible') { checkTripChanged(); syncCloudState(); }
 });

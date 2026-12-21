@@ -35,6 +35,21 @@ export const trips = [
         flights: []
     },
     {
+        id: '2026_kobe_kyoto_osaka',
+        name: '2026神戶京都大阪',
+        startDate: '2026-09-10',
+        endDate: '2026-09-16',
+        coverImg: './img/京都.jpg',
+        theme: 'sakura', destination: '神戶・京都・大阪', country: 'japan',
+        currency: 'JPY', fxRate: 0.21, fxOperator: 'multiply', icon: 'fa-torii-gate', timezone: 'Asia/Tokyo',
+        weatherCities: [
+            { name: '神戶', lat: 34.6901, lng: 135.1956 },
+            { name: '京都', lat: 35.0116, lng: 135.7681 },
+            { name: '大阪', lat: 34.6937, lng: 135.5023 }
+        ],
+        pdfUrl: './pdf/2026神戶京都大阪.pdf'
+    },
+    {
         id: '2026_busan',
         name: '2026釜山海岸賞櫻之旅',
         startDate: '2026-03-29',
@@ -139,7 +154,7 @@ export function saveCustomTrips(list) {
 // 讀取時覆寫欄位優先，其餘（封面、天氣城市、行程/記帳 collection 對應 id）
 // 仍用 config 預設值，不改壞內建資料。
 const TRIP_OVERRIDE_FIELDS = ['name', 'startDate', 'endDate', 'destination', 'currency',
-    'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'updatedAt'];
+    'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'weatherCityNames', 'coverImg', 'pdfUrl', 'updatedAt'];
 export function getAllTrips() {
     const stored = getCustomTrips().filter(t => t && t.id && !t.deleted);
     const overrides = new Map(stored.filter(t => trips.some(x => x.id === t.id)).map(t => [t.id, t]));
@@ -165,6 +180,30 @@ export function setCurrentTripId(id) {
     localStorage.setItem('currentTripId', id);
 }
 
+// ===== 管理者模式 =====
+// 只有管理者能新增/修改/刪除旅程與行程、設定進行中旅程；記帳開放所有人。
+// 注意：這是前端隱藏＋密碼驗證，非真正權限控管（Firebase 規則仍開放讀寫）。
+// 密碼只存 SHA-256 雜湊，介面不顯示密碼。狀態存 sessionStorage（關閉分頁/App 即登出）。
+export const ADMIN_PASSWORD_HASH = '5c5da0adb40a083b2f9b38cf7830b143aff6ed436d940fa5fbdfaa65613b3444';
+export function isAdmin() {
+    try { return sessionStorage.getItem('liuAdmin') === '1'; } catch (e) { return false; }
+}
+export function setAdmin(on) {
+    try {
+        if (on) sessionStorage.setItem('liuAdmin', '1');
+        else sessionStorage.removeItem('liuAdmin');
+    } catch (e) { /* 忽略 */ }
+}
+export async function verifyAdminPassword(input) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(input || '').trim()));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    return hex === ADMIN_PASSWORD_HASH;
+}
+// 天氣城市欄位解析：逗號/頓號/・分隔，最多 6 個
+export function parseWeatherCityNames(text) {
+    return String(text || '').split(/[,，、・/／;；\n]+/).map(x => x.trim()).filter(Boolean).slice(0, 6);
+}
+
 
 // 跨裝置同步合併（含刪除墓碑）：
 // - 雲端 deleted:true 文件＝墓碑，其他裝置看到就移除本機該旅程、不再推回。
@@ -175,8 +214,8 @@ export function setCurrentTripId(id) {
 export function mergeTripSync({ local = [], cloud = [], localDeleted = {}, syncedIds = [], builtinIds = [], now = Date.now() } = {}) {
     const builtin = new Set(builtinIds);
     const cloudLive = new Map(), cloudTomb = new Map();
-    cloud.filter(t => t && t.id).forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
-    const localMap = new Map(local.filter(t => t && t.id && !t.deleted).map(t => [t.id, t]));
+    cloud.filter(t => t && t.id && t.docType !== 'settings' && t.id !== '__settings').forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
+    const localMap = new Map(local.filter(t => t && t.id && !t.deleted && t.docType !== 'settings' && t.id !== '__settings').map(t => [t.id, t]));
     const deletedMap = { ...localDeleted };
     const merged = [], removedIds = [], pushTombstones = [];
     const ids = new Set([...localMap.keys(), ...cloudLive.keys(), ...cloudTomb.keys(), ...Object.keys(deletedMap)]);

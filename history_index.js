@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, addDoc, updateDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, findTrip, getMapLinks } from './data/config.js';
+import { trips, findTrip, getMapLinks, isAdmin } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -161,7 +161,7 @@ function renderItinerary() {
                     </div>
                     <div class="flex justify-between items-start gap-2">
                         <h4 class="font-bold text-slate-800 text-lg">${String(item.text??'').replace(/</g,'&lt;')}${item.highlight?' <i class="fas fa-star text-amber-400 text-sm"></i>':''}</h4>
-                        <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center" aria-label="編輯"><i class="fas fa-pen text-[10px]"></i></button>
+                        ${isAdmin()?`<button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center" aria-label="編輯"><i class="fas fa-pen text-[10px]"></i></button>`:''}
                     </div>
                     ${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
                     <div class="flex gap-3 mt-3">
@@ -189,6 +189,7 @@ function tripDaysCount(){
     return Math.max(1,Math.floor((end-start)/86400000)+1);
 }
 window.openItineraryModal=function(eventId=null){
+    if(!isAdmin())return; // 行程新增/修改只有管理者
     const form=document.getElementById('itinerary-form');
     form.reset();
     document.getElementById('event-id').value='';
@@ -223,6 +224,7 @@ window.closeItineraryModal=function(){
 };
 async function handleItinerarySubmit(e){
     e.preventDefault();
+    if(!isAdmin())return;
     if(!db){alert('Firebase 尚未設定完成。');return;}
     const id=document.getElementById('event-id').value;
     const data={day:parseInt(document.getElementById('event-day').value)||currentDay,
@@ -240,6 +242,7 @@ async function handleItinerarySubmit(e){
     }catch(err){console.error(err);alert('儲存失敗，請檢查網路或 Firebase 規則（歷史旅程的 collection 目前可能唯讀）。');}
 }
 window.deleteItineraryItem=async function(){
+    if(!isAdmin())return;
     const id=document.getElementById('event-id').value;
     if(!id||!confirm('確定要刪除這項行程嗎？'))return;
     try{await deleteDoc(doc(db,getItineraryPath(),id));window.closeItineraryModal();}
@@ -250,6 +253,6 @@ window.deleteItineraryItem=async function(){
 window.onload = () => {
     setupUI();
     fetchItinerary();
-    document.getElementById('btn-add-event')?.addEventListener('click',()=>window.openItineraryModal());
+    const addBtn=document.getElementById('btn-add-event');if(addBtn){addBtn.classList.toggle('hidden',!isAdmin());addBtn.addEventListener('click',()=>window.openItineraryModal());}
     document.getElementById('itinerary-form')?.addEventListener('submit',handleItinerarySubmit);
 };

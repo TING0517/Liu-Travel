@@ -140,11 +140,20 @@
     <!-- Trip List Content -->
     <main class="px-6 pt-2">
         <!-- 新增旅程（置於頂部，旅程清單上方） -->
-        <button id="btn-add-trip" class="btn-theme-primary w-full text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all mb-6">
+        <button id="btn-add-trip" class="hidden btn-theme-primary w-full text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all mb-6">
             <i class="fas fa-plus mr-1"></i> 新增旅程
         </button>
         <div id="trips-container" class="space-y-6">
             <!-- Trips will be injected here -->
+        </div>
+        <!-- 管理者登入（清單最後面）：登入後才能新增/修改旅程與行程、設定進行中旅程 -->
+        <div class="text-center pt-2 pb-10">
+            <button id="btn-admin-login" class="text-slate-400 font-bold text-sm py-3 px-5 active:scale-95 transition-all">
+                <i class="fas fa-lock mr-1"></i> 管理者登入
+            </button>
+            <button id="btn-admin-logout" class="hidden text-slate-400 font-bold text-sm py-3 px-5 active:scale-95 transition-all">
+                <i class="fas fa-unlock mr-1"></i> 管理者模式中 · 登出
+            </button>
         </div>
     </main>
     <div id="trip-modal" class="fixed inset-0 z-[1100] hidden">
@@ -158,6 +167,12 @@
                     <label class="text-sm font-bold text-slate-500">結束日期<input id="trip-end" type="date" class="form-input mt-1" required></label>
                 </div>
                 <input id="trip-destination" class="form-input" placeholder="目的地">
+                <label class="text-sm font-bold text-slate-500 block">天氣城市（逗號分隔）
+                    <input id="trip-weather-cities" class="form-input mt-1" placeholder="神戶, 京都, 大阪">
+                </label>
+                <label class="text-sm font-bold text-slate-500 block">封面圖片連結
+                    <input id="trip-cover-url" type="url" class="form-input mt-1" placeholder="https://…">
+                </label>
                 <label class="text-sm font-bold text-slate-500 block">主要外幣
                     <select id="trip-currency" class="form-input mt-1">
                         <option value="CNY">人民幣 CNY</option>
@@ -178,6 +193,26 @@
         </div>
     </div>
 
+
+    <!-- 管理者登入密碼確認 -->
+    <div id="admin-login-modal" class="fixed inset-0 z-[1200] hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="closeAdminLogin()"></div>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6">
+            <h3 class="text-xl font-black mb-2">管理者登入</h3>
+            <p class="text-slate-500 font-bold mb-4">輸入管理者密碼後，才能新增/修改旅程與行程、設定進行中旅程。</p>
+            <form id="admin-login-form" class="space-y-3">
+                <label class="text-sm font-bold text-slate-500 block">請輸入管理者密碼
+                    <input id="admin-login-password" type="password" inputmode="numeric" autocomplete="off"
+                        class="form-input mt-1" placeholder="輸入密碼">
+                </label>
+                <p id="admin-login-error" class="hidden text-red-500 font-bold text-sm">密碼錯誤，未進入管理者模式。</p>
+                <div class="modal-actions flex gap-3 pt-2">
+                    <button type="button" onclick="closeAdminLogin()" class="flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消</button>
+                    <button type="submit" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-2xl">登入</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- 刪除旅程密碼確認 -->
     <div id="delete-trip-modal" class="fixed inset-0 z-[1200] hidden">
@@ -204,7 +239,7 @@
 
     <!-- Scripts -->
     <script type="module">
-        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync } from './data/config.js';
+        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync, isAdmin, setAdmin, verifyAdminPassword, parseWeatherCityNames, ADMIN_PASSWORD_HASH } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
         import { getFirestore, collection, doc, setDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
@@ -235,9 +270,10 @@
             document.getElementById('trips-container').innerHTML=getAllTrips().map(t=>`
                 <div class="trip-card group overflow-hidden">
                     <div class="h-52 relative">
-                        ${t.coverImg?`<img src="${esc(t.coverImg)}" class="w-full h-full object-cover">`:'<div class="w-full h-full coastal-gradient"></div>'}
+                        <div class="w-full h-full coastal-gradient"></div>
+                        ${t.coverImg?`<img src="${esc(t.coverImg)}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">`:''}
                         <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                        <button type="button" onclick="handleEditTrip('${t.id}')" aria-label="修改旅程" class="trip-edit-btn"><i class="fas fa-pen"></i></button>
+                        ${isAdmin()?`<button type="button" onclick="handleEditTrip('${t.id}')" aria-label="修改旅程" class="trip-edit-btn"><i class="fas fa-pen"></i></button>`:''}
                         <div class="absolute bottom-6 left-6 text-white">
                             <span class="text-[10px] ${t.id===currentId?'badge-theme-accent':'bg-white/20'} backdrop-blur px-3 py-1 rounded-full font-bold uppercase tracking-widest mb-2 inline-block">
                                 ${t.id===currentId?'進行中 · ':''}${esc(t.startDate.replace(/-/g,'.'))} - ${esc(t.endDate.replace(/-/g,'.'))}
@@ -253,26 +289,63 @@
                             `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
                              <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
                         </div>
-                        <div class="flex gap-3 mt-3">
+                        ${isAdmin()?`<div class="flex gap-3 mt-3">
                             ${t.id===currentId?
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
                             :
                                 `<button onclick="handleSetCurrent('${t.id}')" class="btn-theme-primary flex-1 text-white font-black py-3 rounded-3xl active:scale-95 transition-all"><i class="fas fa-flag mr-1"></i> 設為進行中</button>`}
-                        </div>
+                        </div>`:''}
                     </div>
                 </div>`).join('');
         }
 
+        function renderAdminUI(){
+            document.getElementById('btn-add-trip')?.classList.toggle('hidden',!isAdmin());
+            document.getElementById('btn-admin-login')?.classList.toggle('hidden',isAdmin());
+            document.getElementById('btn-admin-logout')?.classList.toggle('hidden',!isAdmin());
+        }
+        window.openAdminLogin=()=>{
+            document.getElementById('admin-login-password').value='';
+            document.getElementById('admin-login-error').classList.add('hidden');
+            document.getElementById('admin-login-modal').classList.remove('hidden');
+            setTimeout(()=>document.getElementById('admin-login-password').focus(),50);
+        };
+        window.closeAdminLogin=()=>document.getElementById('admin-login-modal').classList.add('hidden');
+        async function handleAdminLoginSubmit(e){
+            e.preventDefault();
+            const input=document.getElementById('admin-login-password').value;
+            if(!await verifyAdminPassword(input)){
+                document.getElementById('admin-login-error').classList.remove('hidden');
+                document.getElementById('admin-login-password').select();
+                return;
+            }
+            setAdmin(true);
+            window.closeAdminLogin();
+            renderAdminUI();renderTrips();
+            alert('已進入管理者模式，可以新增/修改旅程與行程、設定進行中旅程。');
+        }
+        window.handleAdminLogout=()=>{
+            setAdmin(false);
+            renderAdminUI();renderTrips();
+        };
+        // 進行中旅程由管理者訂定：寫入 Firestore app_trips/__settings，所有裝置開啟時以雲端為準
+        async function saveCloudCurrentTrip(id){
+            if(!db)return false;
+            try{await setDoc(doc(db,'app_trips','__settings'),{docType:'settings',currentTripId:id,updatedAt:Date.now()});return true;}
+            catch(err){console.error(err);return false;}
+        }
         window.handleViewTrip=(id)=>{window.location.href=`history_index.html?tripId=${id}`;};
         window.handleViewLedger=(id)=>{window.location.href=`history_ledger.html?tripId=${id}`;};
-        window.handleSetCurrent=(id)=>{
+        window.handleSetCurrent=async(id)=>{
+            if(!isAdmin())return;
             setCurrentTripId(id);
             applyTheme(id);
             renderTrips();
-            alert('已設為進行中旅程，首頁／記帳／天氣會切換到這趟旅程。');
+            const ok=await saveCloudCurrentTrip(id);
+            alert(ok?'已設為進行中旅程，所有裝置開啟後都會切換到這趟旅程。':'已在這台裝置設為進行中，但同步到雲端失敗，其他裝置可能還沒切換。');
         };
         // 刪除保護：需輸入正確密碼才刪除（程式只存密碼雜湊，介面不顯示密碼）
-        const DELETE_PASSWORD_HASH='5c5da0adb40a083b2f9b38cf7830b143aff6ed436d940fa5fbdfaa65613b3444';
+        const DELETE_PASSWORD_HASH=ADMIN_PASSWORD_HASH;
         async function sha256Hex(text){
             const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
             return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -295,6 +368,7 @@
 
         let deletingTripId=null;
         window.handleDeleteTrip=(id)=>{
+            if(!isAdmin())return;
             const t=getAllTrips().find(x=>x.id===id);
             if(!t||trips.some(x=>x.id===id))return; // 內建旅程不可刪除
             deletingTripId=id;
@@ -331,6 +405,7 @@
         let editingTripId=null;
         Object.defineProperty(window,'editingTripId',{get:()=>editingTripId});
         window.openTripModal=()=>{
+            if(!isAdmin())return;
             editingTripId=null;
             document.getElementById('trip-form').reset();
             document.getElementById('trip-modal-title').innerText='新增旅程';
@@ -341,6 +416,7 @@
             document.getElementById('trip-modal').classList.remove('hidden');
         };
         window.handleEditTrip=(id)=>{
+            if(!isAdmin())return;
             const t=getAllTrips().find(x=>x.id===id);
             if(!t)return;
             editingTripId=id;
@@ -349,6 +425,8 @@
             document.getElementById('trip-end').value=t.endDate||'';
             document.getElementById('trip-destination').value=t.destination||'';
             const curSel=document.getElementById('trip-currency'); curSel.value=[...curSel.options].some(o=>o.value===t.currency)?t.currency:'CNY';
+            document.getElementById('trip-weather-cities').value=(t.weatherCityNames&&t.weatherCityNames.length?t.weatherCityNames:(t.weatherCities||[]).map(c=>c.name)).join(', ');
+            document.getElementById('trip-cover-url').value=t.coverImg||'';
             document.getElementById('trip-modal-title').innerText='修改旅程';
             document.getElementById('trip-submit-btn').innerText='儲存修改';
             document.getElementById('trip-set-current-row').classList.add('hidden');
@@ -362,6 +440,10 @@
             try{
                 const snap=await getDocs(collection(db,'app_trips'));
                 const cloud=snap.docs.map(d=>({id:d.id,...d.data()}));
+                const settings=cloud.find(t=>t.id==='__settings'||t.docType==='settings');
+                if(settings&&settings.currentTripId&&settings.currentTripId!==localStorage.getItem('currentTripId')){
+                    setCurrentTripId(settings.currentTripId);
+                }
                 const local=getCustomTrips();
                 const result=mergeTripSync({local,cloud,localDeleted:getDeletedTripMap(),
                     syncedIds:getSyncedTripIds(),builtinIds:trips.map(t=>t.id)});
@@ -371,8 +453,8 @@
                 for(const tomb of result.pushTombstones){
                     try{await setDoc(doc(db,'app_trips',tomb.id),tomb);}catch(e){console.error('墓碑補推失敗',e);}
                 }
-                if(result.removedIds.includes(getCurrentTripId()))localStorage.removeItem('currentTripId');
-                if(JSON.stringify(result.merged)!==JSON.stringify(local)){
+                if(result.removedIds.includes(getCurrentTripId())&&!(settings&&settings.currentTripId))localStorage.removeItem('currentTripId');
+                if(JSON.stringify(result.merged)!==JSON.stringify(local)||settings){
                     saveCustomTrips(result.merged);applyTheme(getCurrentTripId());renderTrips();
                 }
             }catch(e){console.error('app_trips 讀取失敗',e);}
@@ -380,6 +462,7 @@
 
         async function handleAddTrip(e){
             e.preventDefault();
+            if(!isAdmin())return;
             const name=document.getElementById('trip-name-input').value.trim();
             const startDate=document.getElementById('trip-start').value;
             const endDate=document.getElementById('trip-end').value;
@@ -387,6 +470,8 @@
             if(endDate<startDate){alert('結束日期不能早於開始日期');return;}
             const destination=document.getElementById('trip-destination').value.trim();
             const currency=document.getElementById('trip-currency').value;
+            const weatherCityNames=parseWeatherCityNames(document.getElementById('trip-weather-cities').value);
+            const coverUrl=document.getElementById('trip-cover-url').value.trim();
             const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],VND:[800,'divide']};
             let trip;
             if(editingTripId){
@@ -394,12 +479,17 @@
                 const isBuiltin=trips.some(t=>t.id===editingTripId);
                 const currencyChanged=existing.currency!==currency;
                 const fx=currencyChanged?(fxDefaults[currency]||[1,'multiply']):[existing.fxRate||1,existing.fxOperator||'multiply'];
-                const edited={id:editingTripId,name,startDate,endDate,destination,currency,
+                const edited={id:editingTripId,name,startDate,endDate,destination,currency,weatherCityNames,
                     theme:resolveTheme({name,destination,currency}).id,
                     country:resolveCountry({name,destination,currency}),
                     fxRate:fx[0],fxOperator:fx[1],updatedAt:Date.now()};
-                // 目的地改了就清掉舊天氣城市，改依新目的地查座標；沒改則保留原本天氣設定
-                if(destination!==(existing.destination||''))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                // 天氣城市或目的地改了就清掉舊座標/排程，改依天氣城市欄位查座標；沒改則保留原本天氣設定
+                const oldCityNames=existing.weatherCityNames&&existing.weatherCityNames.length?existing.weatherCityNames:(existing.weatherCities||[]).map(c=>c.name);
+                if(!weatherCityNames.length&&isBuiltin)delete edited.weatherCityNames; // 清空欄位＝回復內建預設天氣城市
+                else if(destination!==(existing.destination||'')||weatherCityNames.join('|')!==oldCityNames.join('|'))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                // 封面圖片連結有填就用連結抓圖；清空則內建旅程回復預設圖、自訂旅程無封面
+                if(coverUrl)edited.coverImg=coverUrl;
+                else if(!isBuiltin)edited.coverImg='';
                 // 內建旅程只存覆寫欄位（同 id），config 預設與行程/記帳對應不變；自訂旅程保留其他欄位
                 trip=isBuiltin?edited:{...existing,...edited};
                 const list=getCustomTrips();
@@ -408,11 +498,11 @@
                 const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
                 const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
                 const th=resolveTheme({name,destination,currency});
-                trip={id,name,startDate,endDate,destination,currency,coverImg:'',
+                trip={id,name,startDate,endDate,destination,currency,weatherCityNames,coverImg:coverUrl,
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
                     fxRate:(fxDefaults[currency]||[1,'multiply'])[0],fxOperator:(fxDefaults[currency]||[1,'multiply'])[1],icon:th.icon,flights:[],updatedAt:Date.now()};
                 saveCustomTrips([trip,...getCustomTrips()]);
-                if(document.getElementById('trip-set-current').checked)setCurrentTripId(id);
+                if(document.getElementById('trip-set-current').checked){setCurrentTripId(id);saveCloudCurrentTrip(id);}
             }
             const id=trip.id;
             window.closeTripModal();
@@ -428,7 +518,10 @@
         }
 
         window.onload=()=>{
-            renderNav();renderTrips();hideLoading();
+            renderNav();renderAdminUI();renderTrips();hideLoading();
+            document.getElementById('btn-admin-login')?.addEventListener('click',window.openAdminLogin);
+            document.getElementById('btn-admin-logout')?.addEventListener('click',window.handleAdminLogout);
+            document.getElementById('admin-login-form')?.addEventListener('submit',handleAdminLoginSubmit);
             document.getElementById('btn-add-trip')?.addEventListener('click',window.openTripModal);
             document.getElementById('trip-form')?.addEventListener('submit',handleAddTrip);
             document.getElementById('delete-trip-form')?.addEventListener('submit',handleDeleteTripSubmit);

@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId, findTrip, getMapLinks } from './data/config.js';
+import { trips, getCurrentTripId, findTrip, getMapLinks, isAdmin } from './data/config.js';
 
 let db;
 try {
@@ -109,6 +109,7 @@ function fetchItinerary() {
 }
 
 window.openItineraryModal = function (eventId = null) {
+    if (!isAdmin()) return; // 行程新增/修改只有管理者
     const modal = document.getElementById('itinerary-modal');
     const content = document.getElementById('itinerary-modal-content');
     const form = document.getElementById('itinerary-form');
@@ -148,6 +149,7 @@ window.closeItineraryModal = function () {
 
 async function handleItinerarySubmit(e) {
     e.preventDefault();
+    if (!isAdmin()) return;
     if (!db) { alert("Firebase 尚未設定完成。"); return; }
     const id = document.getElementById('event-id').value;
     const data = {
@@ -172,6 +174,7 @@ async function handleItinerarySubmit(e) {
 }
 
 window.deleteItineraryItem = async function () {
+    if (!isAdmin()) return;
     const id = document.getElementById('event-id').value;
     if (!id || !confirm("確定要刪除這項行程嗎？")) return;
     try {
@@ -211,7 +214,7 @@ function renderItinerary() {
         container.innerHTML = `
             <div class="glass-card p-10 rounded-[2.5rem] text-center text-slate-400">
                 <i class="fas fa-map-marker-alt text-4xl mb-4 opacity-20"></i>
-                <p class="font-bold">這天還沒有安排行程喔<br>點「新增行程」開始編輯吧！</p>
+                <p class="font-bold">這天還沒有安排行程喔${isAdmin() ? '<br>點「新增行程」開始編輯吧！' : ''}</p>
             </div>`;
         return;
     }
@@ -230,9 +233,9 @@ function renderItinerary() {
                         <div class="flex items-center gap-2">
                             <span class="chip-theme text-[12px] px-3 py-1 rounded-full font-bold"><i class="fas ${info.icon} mr-1"></i>${info.label}</span>
                             ${item.stay ? `<span class="chip-theme text-[12px] px-3 py-1 rounded-full font-bold">${esc(item.stay)}</span>` : ''}
-                            <button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-sky-100 hover:text-sky-600 transition-all" aria-label="編輯">
+                            ${isAdmin() ? `<button onclick="openItineraryModal('${item.id}')" class="edit-btn w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center hover:bg-sky-100 hover:text-sky-600 transition-all" aria-label="編輯">
                                 <i class="fas fa-pen text-[10px]"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </div>
                     <h4 class="font-bold text-slate-800 text-xl mb-1">${esc(item.text)}${item.highlight ? ' <i class="fas fa-star text-amber-400 text-sm"></i>' : ''}</h4>
@@ -270,7 +273,7 @@ window.addEventListener('load', () => {
     let day = Math.floor((today - start) / 86400000) + 1;
     if (day < 1 || day > tripDaysCount()) day = 1;
     switchDay(day);
-    document.getElementById('btn-add-event')?.addEventListener('click', () => window.openItineraryModal());
+    const addBtn=document.getElementById('btn-add-event'); if(addBtn){addBtn.classList.toggle('hidden',!isAdmin()); addBtn.addEventListener('click', () => window.openItineraryModal());}
     document.getElementById('itinerary-form')?.addEventListener('submit', handleItinerarySubmit);
     fetchItinerary();
 });

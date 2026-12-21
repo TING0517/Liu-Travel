@@ -1280,3 +1280,24 @@ body.theme-jiangnan header.coastal-gradient::after {
     .loader-plum-petal,.jn-sun,.jn-mist,.jn-willow,.jn-lantern,.jn-boat,
     .loader-lake-layer,body.theme-jiangnan header.coastal-gradient::after { animation:none !important; }
 }
+
+/* 天氣城市名置中：名稱列整寬 flex 置中，左右圖釘等寬平衡，四格一致 */
+.weather-tab-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    text-align: center;
+}
+.weather-tab-name .weather-today-pin:last-child { margin-right: 0; margin-left: 0.2em; }
+
+/* 字體放大：手機上偏小的說明/備註/標籤/小字適當放大，不動版面安排 */
+.text-\[10px\] { font-size: 12px !important; }
+.text-\[11px\] { font-size: 13px !important; }
+.text-\[12px\] { font-size: 13.5px !important; }
+.text-xs { font-size: 13.5px !important; line-height: 1.45 !important; }
+.text-sm { font-size: 15.5px !important; line-height: 1.5 !important; }
+.nav-item span { font-size: 0.78rem; }
+.day-btn span, .ledger-day-btn span { font-size: 13px; }
+.loading-sub { font-size: 0.9rem; }
+.form-input { font-size: 16px; }

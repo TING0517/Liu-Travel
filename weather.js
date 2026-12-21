@@ -9,14 +9,16 @@ const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
 const theme = resolveTheme(currentTrip);
 const CITY_ACCENTS = [theme.primary, theme.accent, theme.deep, '#8a7a52'];
-let CITIES = (currentTrip.weatherCities || []).map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
+const cityNamesField = (currentTrip.weatherCityNames || []).filter(Boolean);
+let CITIES = cityNamesField.length ? [] : (currentTrip.weatherCities || []).map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
 let citiesReady = CITIES.length > 0;
 let citiesError = '';
 
 async function resolveCustomCities() {
     if (citiesReady) return;
-    const names = String(currentTrip.destination || '')
-        .split(/[・、,，/／\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 4);
+    const names = cityNamesField.length ? cityNamesField.slice(0, 6)
+        : String(currentTrip.destination || '')
+            .split(/[・、,，/／\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 4);
     if (!names.length) { citiesError = 'no-destination'; return; }
     const cacheKey = `weatherCities_${tripId}`;
     try {
@@ -101,7 +103,7 @@ function renderTabs() {
         return `<button type="button" role="tab" aria-selected="${active}"
             class="weather-tab${active ? ' weather-tab-active' : ''}" style="--city-accent:${city.accent}"
             onclick="selectCity(${i})">
-            <span class="weather-tab-name"><i class="fas fa-location-dot weather-today-pin${i === todayCityIndex ? '' : ' weather-today-pin-hidden'}" ${i === todayCityIndex ? 'title="今日所在" aria-label="今日所在"' : 'aria-hidden="true"'}></i>${city.name}</span>
+            <span class="weather-tab-name"><i class="fas fa-location-dot weather-today-pin${i === todayCityIndex ? '' : ' weather-today-pin-hidden'}" ${i === todayCityIndex ? 'title="今日所在" aria-label="今日所在"' : 'aria-hidden="true"'}></i><span>${city.name}</span><i class="fas fa-location-dot weather-today-pin weather-today-pin-hidden" aria-hidden="true"></i></span>
             <span class="weather-tab-temp"><i class="fas ${icon}"></i> ${temp}</span>
         </button>`;
     }).join('');
@@ -141,9 +143,9 @@ async function fetchWeather() {
         if (container) container.innerHTML = `<section class="weather-detail wx-cloudy text-white rounded-[2.5rem] p-6 shadow-xl">
             <h2 class="text-2xl font-black mb-2">${currentTrip.name}</h2>
             <p class="text-sky-100 font-medium mb-4">${citiesError === 'no-destination'
-                ? '這趟旅程還沒填目的地，填了之後就能看當地天氣。'
-                : '目的地城市座標查不到，請確認目的地名稱後再試一次。'}</p>
-            <a href="history.html" class="loading-retry-btn inline-block">去歷史旅程修改目的地</a>
+                ? '這趟旅程還沒填天氣城市，管理者填了之後就能看當地天氣。'
+                : '天氣城市座標查不到，請確認城市名稱後再試一次。'}</p>
+            <a href="history.html" class="loading-retry-btn inline-block">去歷史旅程</a>
         </section>`;
         if (!weatherInitialLoadDone) { weatherInitialLoadDone = true; hideLoading(); }
         return;
