@@ -172,6 +172,9 @@
                 <label class="text-sm font-bold text-slate-500 block">封面圖片連結
                     <input id="trip-cover-url" type="url" class="form-input mt-1" placeholder="https://…">
                 </label>
+                <label class="text-sm font-bold text-slate-500 block">精選相簿連結（空白則不顯示按鈕）
+                    <input id="trip-album-url" type="url" class="form-input mt-1" placeholder="https://…（GitHub／Google 雲端相簿）">
+                </label>
                 <label class="text-sm font-bold text-slate-500 block">主要外幣
                     <select id="trip-currency" class="form-input mt-1">
                         <option value="CNY">人民幣 CNY</option>
@@ -288,6 +291,10 @@
                             `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
                              <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
                         </div>
+                        ${(t.albumUrl||t.expenseUrl)?`<div class="flex gap-3 mt-3">
+                            ${t.expenseUrl?`<button onclick="window.location.href='${esc(t.expenseUrl)}'" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費清單</button>`:''}
+                            ${t.albumUrl?`<a href="${esc(t.albumUrl)}" target="_blank" rel="noopener" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-images icon-theme"></i> 精選相簿</a>`:''}
+                        </div>`:''}
                         ${isAdmin()?`<div class="flex gap-3 mt-3">
                             ${t.id===currentId?
                                 `<button disabled class="btn-theme-soft flex-1 font-black py-3 rounded-3xl"><i class="fas fa-check mr-1"></i> 目前進行中</button>`
@@ -425,6 +432,7 @@
             const curSel=document.getElementById('trip-currency'); curSel.value=[...curSel.options].some(o=>o.value===t.currency)?t.currency:'CNY';
             document.getElementById('trip-weather-cities').value=(t.weatherCityNames&&t.weatherCityNames.length?t.weatherCityNames:(t.weatherCities||[]).map(c=>c.name)).join(', ');
             document.getElementById('trip-cover-url').value=t.coverImg||'';
+            document.getElementById('trip-album-url').value=t.albumUrl||'';
             document.getElementById('trip-modal-title').innerText='修改旅程';
             document.getElementById('trip-submit-btn').innerText='儲存修改';
             document.getElementById('trip-set-current-row').classList.add('hidden');
@@ -471,6 +479,7 @@
             // 目的地欄位已移除：副標文字改由天氣城市組成；主題/國家依名稱、幣別與天氣城市判斷
             const destination=weatherCityNames.join('・');
             const coverUrl=document.getElementById('trip-cover-url').value.trim();
+            const albumUrl=document.getElementById('trip-album-url').value.trim();
             const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],VND:[800,'divide']};
             let trip;
             if(editingTripId){
@@ -481,7 +490,7 @@
                 const edited={id:editingTripId,name,startDate,endDate,destination:destination||existing.destination||'',currency,weatherCityNames,
                     theme:resolveTheme({name,destination,currency,weatherCityNames}).id,
                     country:resolveCountry({name,destination,currency,weatherCityNames}),
-                    fxRate:fx[0],fxOperator:fx[1],updatedAt:Date.now()};
+                    fxRate:fx[0],fxOperator:fx[1],albumUrl,updatedAt:Date.now()};
                 // 天氣城市或目的地改了就清掉舊座標/排程，改依天氣城市欄位查座標；沒改則保留原本天氣設定
                 const oldCityNames=existing.weatherCityNames&&existing.weatherCityNames.length?existing.weatherCityNames:(existing.weatherCities||[]).map(c=>c.name);
                 if(!weatherCityNames.length&&isBuiltin)delete edited.weatherCityNames; // 清空欄位＝回復內建預設天氣城市
@@ -497,7 +506,7 @@
                 const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
                 const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
                 const th=resolveTheme({name,destination,currency,weatherCityNames});
-                trip={id,name,startDate,endDate,destination,currency,weatherCityNames,coverImg:coverUrl,
+                trip={id,name,startDate,endDate,destination,currency,weatherCityNames,coverImg:coverUrl,albumUrl,
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
                     fxRate:(fxDefaults[currency]||[1,'multiply'])[0],fxOperator:(fxDefaults[currency]||[1,'multiply'])[1],icon:th.icon,flights:[],updatedAt:Date.now()};
                 saveCustomTrips([trip,...getCustomTrips()]);

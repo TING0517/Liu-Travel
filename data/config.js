@@ -47,7 +47,8 @@ export const trips = [
             { name: '京都', lat: 35.0116, lng: 135.7681 },
             { name: '大阪', lat: 34.6937, lng: 135.5023 }
         ],
-        pdfUrl: './pdf/2026神戶京都大阪.pdf'
+        pdfUrl: './pdf/2026神戶京都大阪.pdf',
+        expenseUrl: './expenses_2026_kobe.html'
     },
     {
         id: '2026_busan',
@@ -154,7 +155,7 @@ export function saveCustomTrips(list) {
 // 讀取時覆寫欄位優先，其餘（封面、天氣城市、行程/記帳 collection 對應 id）
 // 仍用 config 預設值，不改壞內建資料。
 const TRIP_OVERRIDE_FIELDS = ['name', 'startDate', 'endDate', 'destination', 'currency',
-    'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'weatherCityNames', 'coverImg', 'pdfUrl', 'updatedAt'];
+    'theme', 'country', 'timezone', 'fxRate', 'fxOperator', 'weatherCities', 'weatherSchedule', 'weatherCityNames', 'coverImg', 'pdfUrl', 'albumUrl', 'expenseUrl', 'updatedAt'];
 export function getAllTrips() {
     const stored = getCustomTrips().filter(t => t && t.id && !t.deleted);
     const overrides = new Map(stored.filter(t => trips.some(x => x.id === t.id)).map(t => [t.id, t]));
