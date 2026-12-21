@@ -169,11 +169,11 @@
                 <label class="text-sm font-bold text-slate-500 block">天氣城市（逗號分隔，數量不限）
                     <input id="trip-weather-cities" class="form-input mt-1" placeholder="神戶, 京都, 大阪">
                 </label>
-                <label class="text-sm font-bold text-slate-500 block">封面圖片連結
-                    <input id="trip-cover-url" type="url" class="form-input mt-1" placeholder="https://…">
+                <label class="text-sm font-bold text-slate-500 block">封面圖片連結（可填完整網址或相對路徑，空白回復預設封面）
+                    <input id="trip-cover-url" type="text" inputmode="url" autocomplete="off" class="form-input mt-1" placeholder="https://… 或 ./img/…">
                 </label>
                 <label class="text-sm font-bold text-slate-500 block">精選相簿連結（空白則不顯示按鈕）
-                    <input id="trip-album-url" type="url" class="form-input mt-1" placeholder="https://…（GitHub／Google 雲端相簿）">
+                    <input id="trip-album-url" type="text" inputmode="url" autocomplete="off" class="form-input mt-1" placeholder="https://…（GitHub／Google 雲端相簿）">
                 </label>
                 <label class="text-sm font-bold text-slate-500 block">主要外幣
                     <select id="trip-currency" class="form-input mt-1">
@@ -290,10 +290,10 @@
                         :
                             `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
                              <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
+                        ${t.expenseUrl?`<button onclick="window.location.href='${esc(t.expenseUrl)}'" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費清單</button>`:''}
                         </div>
-                        ${(t.albumUrl||t.expenseUrl)?`<div class="flex gap-3 mt-3">
-                            ${t.expenseUrl?`<button onclick="window.location.href='${esc(t.expenseUrl)}'" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費清單</button>`:''}
-                            ${t.albumUrl?`<a href="${esc(t.albumUrl)}" target="_blank" rel="noopener" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-images icon-theme"></i> 精選相簿</a>`:''}
+                        ${t.albumUrl?`<div class="flex gap-3 mt-3">
+                            <a href="${esc(t.albumUrl)}" target="_blank" rel="noopener" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-images icon-theme"></i> 精選相簿</a>
                         </div>`:''}
                         ${isAdmin()?`<div class="flex gap-3 mt-3">
                             ${t.id===currentId?
