@@ -493,8 +493,16 @@
                     fxRate:fx[0],fxOperator:fx[1],albumUrl,updatedAt:Date.now()};
                 // 天氣城市或目的地改了就清掉舊座標/排程，改依天氣城市欄位查座標；沒改則保留原本天氣設定
                 const oldCityNames=existing.weatherCityNames&&existing.weatherCityNames.length?existing.weatherCityNames:(existing.weatherCities||[]).map(c=>c.name);
-                if(!weatherCityNames.length&&isBuiltin)delete edited.weatherCityNames; // 清空欄位＝回復內建預設天氣城市
-                else if(weatherCityNames.join('|')!==oldCityNames.join('|'))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                const builtinCityNames=isBuiltin?(trips.find(t=>t.id===editingTripId).weatherCities||[]).map(c=>c.name):[];
+                // 沒改天氣城市（與內建預設相同）就不存覆寫，繼續用 config 座標；
+                // 存成欄位城市會改走 geocoding，「杭州西湖」等名字查不到，天氣城市會變少
+                if(isBuiltin&&(!weatherCityNames.length||weatherCityNames.join('|')===builtinCityNames.join('|')))delete edited.weatherCityNames;
+                else if(weatherCityNames.join('|')!==oldCityNames.join('|')){
+                    // 城市改了：排程索引失效要清；內建旅程保留 config 座標供同名城市對照，
+                    // 新城市才 geocoding（全清掉的話「烏鎮」這類查不到的城市會消失）
+                    if(isBuiltin)Object.assign(edited,{weatherSchedule:[]});
+                    else Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                }
                 // 封面圖片連結有填就用連結抓圖；清空則內建旅程回復預設圖、自訂旅程無封面
                 if(coverUrl)edited.coverImg=coverUrl;
                 else if(!isBuiltin)edited.coverImg='';

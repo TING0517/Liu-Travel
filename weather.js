@@ -2,7 +2,7 @@
 // 天氣地區跟著進行中旅程切換：內建旅程用 config 的 weatherCities；
 // 自訂旅程依目的地文字拆城市，用 Open-Meteo geocoding 查座標（快取 localStorage），
 // 查不到/沒填目的地時顯示提示。上方地點切換列點擊切換下方詳情。
-import { getCurrentTripId, findTrip, resolveTheme } from './data/config.js';
+import { getCurrentTripId, findTrip, resolveTheme, resolveCountry } from './data/config.js';
 import { loaderMarkup } from './data/theme-manager.js';
 
 const tripId = getCurrentTripId();
@@ -10,9 +10,45 @@ const currentTrip = findTrip(tripId);
 const theme = resolveTheme(currentTrip);
 const CITY_ACCENTS = [theme.primary, theme.accent, theme.deep, '#8a7a52'];
 const cityNamesField = (currentTrip.weatherCityNames || []).filter(Boolean);
-let CITIES = cityNamesField.length ? [] : (currentTrip.weatherCities || []).map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
-let citiesReady = CITIES.length > 0;
+const configCities = currentTrip.weatherCities || [];
+const withAccent = list => list.map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
+// 欄位城市先對照 config 已知座標（名稱相同或互為前綴，如「蘇州」對「蘇州市」），
+// 對得上就直接用，不必 geocoding——「杭州西湖」「烏鎮」這類名字 geocoding 查不到，
+// 之前修改旅程把預填城市存成覆寫後，天氣就只剩 geocoding 查得到的那一個。
+function configCityFor(name) {
+    return configCities.find(c => c.name === name)
+        || configCities.find(c => c.name.startsWith(name) || name.startsWith(c.name.replace(/市$/, '')))
+        || null;
+}
+let CITIES = [];
+let citiesReady = false;
 let citiesError = '';
+if (!cityNamesField.length) {
+    CITIES = withAccent(configCities);
+    citiesReady = CITIES.length > 0;
+} else if (cityNamesField.every(name => configCityFor(name))) {
+    CITIES = withAccent(cityNamesField.map(name => ({ ...configCityFor(name), name })));
+    citiesReady = true;
+}
+
+const COUNTRY_CODES = { china: 'CN', japan: 'JP', korea: 'KR', thailand: 'TH', vietnam: 'VN' };
+async function geocodeCity(name) {
+    // 原名查不到再試去掉「市」或景點後綴的寫法；結果優先挑旅程所在國家
+    // （「上海市」geocoding 第一個結果在美國，不挑國家會查錯地方）
+    const variants = [...new Set([name, name.replace(/市$/, ''), name.replace(/(西湖|東湖|南湖|北湖)$/, '')])]
+        .filter(v => v.length >= 2);
+    const wantCode = COUNTRY_CODES[resolveCountry(currentTrip)];
+    for (const variant of variants) {
+        try {
+            const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(variant)}&count=5&language=zh&format=json`);
+            const data = await res.json();
+            const results = (data && data.results) || [];
+            const r = (wantCode && results.find(x => x.country_code === wantCode)) || results[0];
+            if (r) return { name, lat: r.latitude, lng: r.longitude, timezone: r.timezone };
+        } catch (e) { console.error(`Geocoding ${name} failed`, e); }
+    }
+    return null;
+}
 
 async function resolveCustomCities() {
     if (citiesReady) return;
@@ -23,23 +59,26 @@ async function resolveCustomCities() {
     const cacheKey = `weatherCities_${tripId}`;
     try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
-        if (cached && cached.names.join('|') === names.join('|') && cached.cities.length) {
+        // 快取必須涵蓋全部城市才用；之前部分城市查不到也存了快取，會永遠只剩查得到的那幾個
+        if (cached && cached.names.join('|') === names.join('|') && cached.cities.length === names.length) {
             CITIES = cached.cities; citiesReady = true; return;
         }
     } catch (e) { /* 快取壞掉就重查 */ }
     const found = [];
     for (const name of names) {
-        try {
-            const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh&format=json`);
-            const data = await res.json();
-            const r = data && data.results && data.results[0];
-            if (r) found.push({ name, lat: r.latitude, lng: r.longitude, timezone: r.timezone });
-        } catch (e) { console.error(`Geocoding ${name} failed`, e); }
+        const known = configCityFor(name);
+        const city = known ? { ...known, name } : await geocodeCity(name);
+        if (city) found.push(city); // 查不到的城市略過，不讓其他城市消失
     }
     if (found.length) {
-        CITIES = found.map((c, i) => ({ ...c, accent: CITY_ACCENTS[i % CITY_ACCENTS.length] }));
+        CITIES = withAccent(found);
         citiesReady = true;
-        try { localStorage.setItem(cacheKey, JSON.stringify({ names, cities: CITIES })); } catch (e) { /* 忽略 */ }
+        if (found.length === names.length) {
+            try { localStorage.setItem(cacheKey, JSON.stringify({ names, cities: CITIES })); } catch (e) { /* 忽略 */ }
+        }
+    } else if (configCities.length) {
+        CITIES = withAccent(configCities); // 欄位城市全查不到時退回 config 預設城市
+        citiesReady = true;
     } else {
         citiesError = 'not-found';
     }
@@ -52,9 +91,10 @@ function autoCityIndex(today = new Date()) {
     const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const schedule = currentTrip.weatherSchedule;
     if (schedule && schedule.length) {
-        if (key < schedule[0].from) return schedule[0].city;
-        for (const seg of schedule) if (key >= seg.from && key <= seg.to) return seg.city;
-        return schedule[schedule.length - 1].city;
+        const clamp = i => Math.max(0, Math.min(CITIES.length - 1, i));
+        if (key < schedule[0].from) return clamp(schedule[0].city);
+        for (const seg of schedule) if (key >= seg.from && key <= seg.to) return clamp(seg.city);
+        return clamp(schedule[schedule.length - 1].city);
     }
     if (key < currentTrip.startDate) return 0;
     if (key > currentTrip.endDate) return CITIES.length - 1;
