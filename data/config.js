@@ -39,7 +39,7 @@ export const trips = [
         name: '2026神戶京都大阪',
         startDate: '2026-09-10',
         endDate: '2026-09-16',
-        coverImg: './img/京都.jpg',
+        coverImg: './img/2026_kobe_kyoto_osaka.svg',
         theme: 'sakura', destination: '神戶・京都・大阪', country: 'japan',
         currency: 'JPY', fxRate: 0.21, fxOperator: 'multiply', icon: 'fa-torii-gate', timezone: 'Asia/Tokyo',
         weatherCities: [
