@@ -199,9 +199,9 @@ export async function verifyAdminPassword(input) {
     const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     return hex === ADMIN_PASSWORD_HASH;
 }
-// 天氣城市欄位解析：逗號/頓號/・分隔，最多 6 個
+// 天氣城市欄位解析：逗號/頓號/・分隔，數量不限（3 個、5 個都可以）
 export function parseWeatherCityNames(text) {
-    return String(text || '').split(/[,，、・/／;；\n]+/).map(x => x.trim()).filter(Boolean).slice(0, 6);
+    return [...new Set(String(text || '').split(/[,，、・/／;；\n]+/).map(x => x.trim()).filter(Boolean))];
 }
 
 
@@ -303,7 +303,7 @@ const JAPAN_KEYWORDS = ['日本', '東京', '大阪', '京都', '名古屋', '�
 export function resolveCountry(trip) {
     if (!trip) return '';
     if (trip.country) return trip.country;
-    const text = `${trip.name || ''} ${trip.destination || ''}`;
+    const text = `${trip.name || ''} ${trip.destination || ''} ${(trip.weatherCityNames || []).join(' ')} ${(trip.weatherCities || []).map(c => c.name).join(' ')}`;
     if (CHINA_KEYWORDS.some(k => text.includes(k))) return 'china';
     if (KOREA_KEYWORDS.some(k => text.includes(k))) return 'korea';
     if (JAPAN_KEYWORDS.some(k => text.includes(k))) return 'japan';

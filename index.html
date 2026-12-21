@@ -89,6 +89,7 @@
                 <span class="block text-[11px] font-bold uppercase tracking-widest text-sky-100">今日住宿</span>
                 <span id="hotel-name" class="hotel-name block font-black">尚未決定住宿</span>
             </div>
+            <button id="btn-edit-hotel" onclick="openHotelModal()" class="hidden bg-white/20 text-white w-11 h-11 rounded-xl font-black shrink-0 active:scale-95 transition-all" aria-label="修改今日住宿"><i class="fas fa-pen"></i></button>
             <button onclick="openHotelMap()" class="bg-white text-theme px-4 py-2 rounded-xl text-sm font-black shrink-0 active:scale-95 transition-all">地圖導航</button>
         </div>
 
@@ -199,6 +200,38 @@
                         class="w-full bg-slate-800 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存行程</button>
                     <button type="button" id="event-delete-btn" onclick="deleteItineraryItem()"
                         class="w-full bg-red-50 text-red-500 py-4 rounded-2xl font-bold active:scale-95 transition-all hidden">刪除此行程</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 今日住宿修改（管理者）：改飯店名稱與適用天數範圍，同步雲端行程 -->
+    <div id="hotel-modal" class="fixed inset-0 z-[1100] hidden">
+        <div class="modal-backdrop absolute inset-0" onclick="closeHotelModal()"></div>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[3rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full" id="hotel-modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-slate-800">修改住宿</h3>
+                <button onclick="closeHotelModal()" class="text-slate-300 hover:text-slate-500"><i class="fas fa-times-circle text-2xl"></i></button>
+            </div>
+            <form id="hotel-form" class="space-y-5">
+                <div class="space-y-2">
+                    <label class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">飯店名稱</label>
+                    <input type="text" id="hotel-name-input" class="form-input" placeholder="飯店名稱" required>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <label class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">從哪一天</label>
+                        <select id="hotel-start-day" class="form-input"></select>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-xs font-black text-slate-400 uppercase tracking-widest ml-1">到哪一天</label>
+                        <select id="hotel-end-day" class="form-input"></select>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-400 font-bold">儲存後，範圍內每一天的住宿都會改成這間飯店，並同步到所有裝置。</p>
+                <div class="modal-actions pt-4 flex gap-3">
+                    <button type="button" onclick="closeHotelModal()" class="flex-1 bg-slate-100 font-black py-4 rounded-2xl active:scale-95 transition-all">取消</button>
+                    <button type="submit" class="btn-theme-primary flex-1 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存住宿</button>
                 </div>
             </form>
         </div>

@@ -166,8 +166,7 @@
                     <label class="text-sm font-bold text-slate-500">開始日期<input id="trip-start" type="date" class="form-input mt-1" required></label>
                     <label class="text-sm font-bold text-slate-500">結束日期<input id="trip-end" type="date" class="form-input mt-1" required></label>
                 </div>
-                <input id="trip-destination" class="form-input" placeholder="目的地">
-                <label class="text-sm font-bold text-slate-500 block">天氣城市（逗號分隔）
+                <label class="text-sm font-bold text-slate-500 block">天氣城市（逗號分隔，數量不限）
                     <input id="trip-weather-cities" class="form-input mt-1" placeholder="神戶, 京都, 大阪">
                 </label>
                 <label class="text-sm font-bold text-slate-500 block">封面圖片連結
@@ -423,7 +422,6 @@
             document.getElementById('trip-name-input').value=t.name||'';
             document.getElementById('trip-start').value=t.startDate||'';
             document.getElementById('trip-end').value=t.endDate||'';
-            document.getElementById('trip-destination').value=t.destination||'';
             const curSel=document.getElementById('trip-currency'); curSel.value=[...curSel.options].some(o=>o.value===t.currency)?t.currency:'CNY';
             document.getElementById('trip-weather-cities').value=(t.weatherCityNames&&t.weatherCityNames.length?t.weatherCityNames:(t.weatherCities||[]).map(c=>c.name)).join(', ');
             document.getElementById('trip-cover-url').value=t.coverImg||'';
@@ -468,9 +466,10 @@
             const endDate=document.getElementById('trip-end').value;
             if(!name||!startDate||!endDate)return;
             if(endDate<startDate){alert('結束日期不能早於開始日期');return;}
-            const destination=document.getElementById('trip-destination').value.trim();
             const currency=document.getElementById('trip-currency').value;
             const weatherCityNames=parseWeatherCityNames(document.getElementById('trip-weather-cities').value);
+            // 目的地欄位已移除：副標文字改由天氣城市組成；主題/國家依名稱、幣別與天氣城市判斷
+            const destination=weatherCityNames.join('・');
             const coverUrl=document.getElementById('trip-cover-url').value.trim();
             const fxDefaults={CNY:[4.94,'multiply'],JPY:[0.21,'multiply'],KRW:[46,'divide'],USD:[31.5,'multiply'],THB:[0.95,'multiply'],VND:[800,'divide']};
             let trip;
@@ -479,14 +478,14 @@
                 const isBuiltin=trips.some(t=>t.id===editingTripId);
                 const currencyChanged=existing.currency!==currency;
                 const fx=currencyChanged?(fxDefaults[currency]||[1,'multiply']):[existing.fxRate||1,existing.fxOperator||'multiply'];
-                const edited={id:editingTripId,name,startDate,endDate,destination,currency,weatherCityNames,
-                    theme:resolveTheme({name,destination,currency}).id,
-                    country:resolveCountry({name,destination,currency}),
+                const edited={id:editingTripId,name,startDate,endDate,destination:destination||existing.destination||'',currency,weatherCityNames,
+                    theme:resolveTheme({name,destination,currency,weatherCityNames}).id,
+                    country:resolveCountry({name,destination,currency,weatherCityNames}),
                     fxRate:fx[0],fxOperator:fx[1],updatedAt:Date.now()};
                 // 天氣城市或目的地改了就清掉舊座標/排程，改依天氣城市欄位查座標；沒改則保留原本天氣設定
                 const oldCityNames=existing.weatherCityNames&&existing.weatherCityNames.length?existing.weatherCityNames:(existing.weatherCities||[]).map(c=>c.name);
                 if(!weatherCityNames.length&&isBuiltin)delete edited.weatherCityNames; // 清空欄位＝回復內建預設天氣城市
-                else if(destination!==(existing.destination||'')||weatherCityNames.join('|')!==oldCityNames.join('|'))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
+                else if(weatherCityNames.join('|')!==oldCityNames.join('|'))Object.assign(edited,{weatherCities:[],weatherSchedule:[],timezone:''});
                 // 封面圖片連結有填就用連結抓圖；清空則內建旅程回復預設圖、自訂旅程無封面
                 if(coverUrl)edited.coverImg=coverUrl;
                 else if(!isBuiltin)edited.coverImg='';
@@ -497,7 +496,7 @@
             }else{
                 const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
                 const id=`${startDate.slice(0,4)}_${slug||'trip'}_${Date.now().toString(36)}`;
-                const th=resolveTheme({name,destination,currency});
+                const th=resolveTheme({name,destination,currency,weatherCityNames});
                 trip={id,name,startDate,endDate,destination,currency,weatherCityNames,coverImg:coverUrl,
                     primaryColor:th.primary,secondaryColor:th.secondary,accentColor:th.accent,
                     fxRate:(fxDefaults[currency]||[1,'multiply'])[0],fxOperator:(fxDefaults[currency]||[1,'multiply'])[1],icon:th.icon,flights:[],updatedAt:Date.now()};

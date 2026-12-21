@@ -16,9 +16,9 @@ let citiesError = '';
 
 async function resolveCustomCities() {
     if (citiesReady) return;
-    const names = cityNamesField.length ? cityNamesField.slice(0, 6)
+    const names = cityNamesField.length ? cityNamesField
         : String(currentTrip.destination || '')
-            .split(/[・、,，/／\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 4);
+            .split(/[・、,，/／\s]+/).map(x => x.trim()).filter(Boolean);
     if (!names.length) { citiesError = 'no-destination'; return; }
     const cacheKey = `weatherCities_${tripId}`;
     try {
@@ -95,6 +95,7 @@ function hideLoading() {
 function renderTabs() {
     const tabs = document.getElementById('weather-tabs');
     if (!tabs) return;
+    tabs.dataset.count = CITIES.length;
     tabs.innerHTML = CITIES.map((city, i) => {
         const data = weatherData[i];
         const temp = data && data.current ? `${Math.round(data.current.temperature_2m)}°` : '--°';

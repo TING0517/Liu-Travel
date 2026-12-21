@@ -263,10 +263,13 @@ export function applyTheme(tripId) {
     const decoEl = document.getElementById('header-decoration');
     if (decoEl) decoEl.innerHTML = `<i class="fas ${trip.icon || theme.icon}"></i>`;
 
-    // 標題文字依旅程：data-trip-name 顯示旅程名稱、data-trip-destination 顯示目的地
+    // 標題文字依旅程：副標優先顯示天氣城市（目的地欄位已移除，舊旅程 destination 作 fallback）
+    const tripSubtitle = (trip.weatherCityNames && trip.weatherCityNames.length)
+        ? trip.weatherCityNames.join('・')
+        : (trip.destination || trip.name);
     document.querySelectorAll('[data-trip-name]').forEach(el => { el.innerText = trip.name; });
     document.querySelectorAll('[data-trip-destination]').forEach(el => {
-        el.innerText = trip.destination || trip.name;
+        el.innerText = tripSubtitle;
     });
     document.querySelectorAll('[data-current-trip-label]').forEach(el => {
         el.innerText = `目前進行中：${trip.name}`;
@@ -299,7 +302,7 @@ export function applyTheme(tripId) {
     });
     document.querySelectorAll('.loading-sub:not([data-keep-sub])').forEach(el => {
         el.innerText = isWeather
-            ? (trip.destination || trip.name)
+            ? tripSubtitle
             : theme.loadingSub;
     });
 

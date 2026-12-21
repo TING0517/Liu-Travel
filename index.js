@@ -186,11 +186,11 @@ window.deleteItineraryItem = async function () {
     }
 };
 
-// 今日住宿名稱完整顯示：框大小不變，字體自動縮小到兩行內放得下，不截斷
+// 今日住宿名稱完整顯示：字體明顯放大，太長時自動縮小到兩行內放得下，不截斷
 function fitHotelName(el) {
-    el.style.fontSize = '15px';
-    let size = 15;
-    while (size > 11 && el.scrollHeight > el.clientHeight + 2) {
+    el.style.fontSize = '19px';
+    let size = 19;
+    while (size > 14 && el.scrollHeight > el.clientHeight + 2) {
         size -= 1;
         el.style.fontSize = size + 'px';
     }
@@ -257,6 +257,65 @@ function renderItinerary() {
 // 地圖/美食依旅程國家：中國用高德＋大眾點評，其他國家用 Google 地圖＋食記推薦
 window.openMap = (q) => window.open(mapLinks.mapUrl(q), '_blank');
 window.openBlog = (q) => window.open(mapLinks.foodUrl(q), '_blank');
+// 今日住宿修改（管理者）：主頁住宿框的鉛筆按鈕，改飯店名稱與適用天數範圍。
+// 直接更新雲端行程中 type=hotel 的項目（沒有就新增），所有裝置同步顯示。
+function hotelNameOf(day) {
+    const item = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
+        .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
+    return item ? item.text.replace('今晚住宿：', '') : '';
+}
+window.openHotelModal = function () {
+    if (!isAdmin()) return;
+    const name = hotelNameOf(currentDay);
+    document.getElementById('hotel-name-input').value = name;
+    const opts = Array.from({ length: tripDaysCount() }, (_, i) => {
+        const d = dateOfDay(i + 1);
+        return `<option value="${i + 1}">D${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
+    }).join('');
+    const startSel = document.getElementById('hotel-start-day');
+    const endSel = document.getElementById('hotel-end-day');
+    startSel.innerHTML = opts; endSel.innerHTML = opts;
+    // 預設範圍：目前這天起、連續住同一間飯店的天數
+    let end = currentDay;
+    while (end < tripDaysCount() && name && hotelNameOf(end + 1) === name) end++;
+    startSel.value = currentDay; endSel.value = end;
+    const modal = document.getElementById('hotel-modal');
+    modal.classList.remove('hidden');
+    setTimeout(() => document.getElementById('hotel-modal-content').classList.remove('translate-y-full'), 10);
+};
+window.closeHotelModal = function () {
+    document.getElementById('hotel-modal-content').classList.add('translate-y-full');
+    setTimeout(() => document.getElementById('hotel-modal').classList.add('hidden'), 300);
+};
+async function handleHotelSubmit(e) {
+    e.preventDefault();
+    if (!isAdmin()) return;
+    if (!db) { alert("Firebase 尚未設定完成。"); return; }
+    const name = document.getElementById('hotel-name-input').value.trim();
+    let start = parseInt(document.getElementById('hotel-start-day').value) || currentDay;
+    let end = parseInt(document.getElementById('hotel-end-day').value) || start;
+    if (!name) return;
+    if (end < start) [start, end] = [end, start];
+    try {
+        for (let day = start; day <= end; day++) {
+            const existing = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
+                .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
+            if (existing) {
+                await updateDoc(doc(db, getItineraryPath(), existing.id), { text: name, updatedAt: Timestamp.now() });
+            } else {
+                await addDoc(collection(db, getItineraryPath()), {
+                    day, time: '15:00', text: name, stay: '', type: 'hotel', remark: '', highlight: false,
+                    createdAt: Timestamp.now(), updatedAt: Timestamp.now()
+                });
+            }
+        }
+        window.closeHotelModal();
+    } catch (err) {
+        console.error("Save hotel failed", err);
+        alert("儲存住宿失敗，請檢查網路或 Firebase 規則。");
+    }
+}
+
 window.openHotelMap = () => {
     const name = document.getElementById('hotel-name')?.innerText;
     if (name && name !== '尚未決定住宿') window.openMap(name);
@@ -275,5 +334,8 @@ window.addEventListener('load', () => {
     switchDay(day);
     const addBtn=document.getElementById('btn-add-event'); if(addBtn){addBtn.classList.toggle('hidden',!isAdmin()); addBtn.addEventListener('click', () => window.openItineraryModal());}
     document.getElementById('itinerary-form')?.addEventListener('submit', handleItinerarySubmit);
+    const hotelBtn = document.getElementById('btn-edit-hotel');
+    if (hotelBtn) hotelBtn.classList.toggle('hidden', !isAdmin());
+    document.getElementById('hotel-form')?.addEventListener('submit', handleHotelSubmit);
     fetchItinerary();
 });
