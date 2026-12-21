@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
+import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay, mergeHotelEntries } from './data/config.js';
 import { runOnce, isBusy, newDocId } from './data/busy.js';
 
 let db;
@@ -14,6 +14,19 @@ try {
 
 let currentDay = 1;
 let itineraryItems = [];
+// 今日住宿設定（獨立於行程住宿項目）：管理者鉛筆填寫，存 app_trips/__hotels_<tripId>
+let hotelEntries = null; // null=尚未讀到雲端，先用快取/config 預設
+function defaultHotels() {
+    try {
+        const cache = JSON.parse(localStorage.getItem(`hotels_${getCurrentTripId()}`) || 'null');
+        if (Array.isArray(cache)) return normalizeHotels(cache);
+    } catch (e) { /* 忽略 */ }
+    return normalizeHotels(findTrip(getCurrentTripId()).hotels);
+}
+function currentHotels() { return hotelEntries !== null ? hotelEntries : defaultHotels(); }
+function cacheHotels(entries) {
+    try { localStorage.setItem(`hotels_${tripId}`, JSON.stringify(entries)); } catch (e) { /* 忽略 */ }
+}
 let pendingItineraryId = null; // 新增行程固定文件 ID，失敗重試不重複新增
 const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
@@ -232,6 +245,20 @@ function fitHotelName(el) {
     }
 }
 
+// 今日住宿框：只顯示住宿設定，沒設定不顯示；管理者沒設定時顯示新增入口
+function renderHotel() {
+    const entry = hotelForDay(currentHotels(), currentDay);
+    const box = document.getElementById('hotel-box');
+    const addBtn = document.getElementById('btn-add-hotel');
+    if (box) {
+        box.classList.toggle('hidden', !entry);
+        box.classList.toggle('flex', !!entry);
+    }
+    if (addBtn) addBtn.classList.toggle('hidden', !!entry || !isAdmin());
+    const hotelEl = document.getElementById('hotel-name');
+    if (entry && hotelEl) { hotelEl.innerText = entry.name; fitHotelName(hotelEl); }
+}
+
 function renderItinerary() {
     const container = document.getElementById('itinerary-container');
     if (!container) return;
@@ -239,12 +266,7 @@ function renderItinerary() {
         .filter(item => item.day === currentDay)
         .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
-    const hotelEl = document.getElementById('hotel-name');
-    if (hotelEl) {
-        const hotelItem = dayItems.find(i => i.type === 'hotel');
-        hotelEl.innerText = hotelItem ? hotelItem.text.replace('今晚住宿：', '') : "尚未決定住宿";
-        fitHotelName(hotelEl);
-    }
+    renderHotel();
 
     if (dayItems.length === 0) {
         container.innerHTML = `
@@ -293,17 +315,13 @@ function renderItinerary() {
 // 地圖/美食依旅程國家：中國高德深連結開 App（失敗 fallback 網頁）＋Google 美食
 window.openMap = (q) => openMapLink(mapLinks, q);
 window.openBlog = (q) => window.open(mapLinks.foodUrl(q), '_blank');
-// 今日住宿修改（管理者）：主頁住宿框的鉛筆按鈕，改飯店名稱與適用天數範圍。
-// 直接更新雲端行程中 type=hotel 的項目（沒有就新增），所有裝置同步顯示。
-function hotelNameOf(day) {
-    const item = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
-        .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
-    return item ? item.text.replace('今晚住宿：', '') : '';
-}
+// 今日住宿修改（管理者）：鉛筆/新增入口，存獨立住宿設定到雲端
+// app_trips/__hotels_<tripId>，與行程裡的住宿項目脫鉤、互不影響。
 window.openHotelModal = function () {
     if (!isAdmin()) return;
-    const name = hotelNameOf(currentDay);
-    document.getElementById('hotel-name-input').value = name;
+    const entry = hotelForDay(currentHotels(), currentDay);
+    document.getElementById('hotel-modal-title').innerText = entry ? '修改住宿' : '新增住宿';
+    document.getElementById('hotel-name-input').value = entry ? entry.name : '';
     const opts = Array.from({ length: tripDaysCount() }, (_, i) => {
         const d = dateOfDay(i + 1);
         return `<option value="${i + 1}">D${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
@@ -311,10 +329,9 @@ window.openHotelModal = function () {
     const startSel = document.getElementById('hotel-start-day');
     const endSel = document.getElementById('hotel-end-day');
     startSel.innerHTML = opts; endSel.innerHTML = opts;
-    // 預設範圍：目前這天起、連續住同一間飯店的天數
-    let end = currentDay;
-    while (end < tripDaysCount() && name && hotelNameOf(end + 1) === name) end++;
-    startSel.value = currentDay; endSel.value = end;
+    startSel.value = entry ? entry.startDay : currentDay;
+    endSel.value = entry ? entry.endDay : currentDay;
+    document.getElementById('hotel-delete-btn').classList.toggle('hidden', !entry);
     const modal = document.getElementById('hotel-modal');
     modal.classList.remove('hidden');
     setTimeout(() => document.getElementById('hotel-modal-content').classList.remove('translate-y-full'), 10);
@@ -324,6 +341,14 @@ window.closeHotelModal = function () {
     document.getElementById('hotel-modal-content').classList.add('translate-y-full');
     setTimeout(() => document.getElementById('hotel-modal').classList.add('hidden'), 300);
 };
+async function saveHotelEntries(entries) {
+    await setDoc(doc(db, 'app_trips', `__hotels_${tripId}`), {
+        docType: 'hotels', tripId, entries, updatedAt: Date.now()
+    });
+    hotelEntries = entries;
+    cacheHotels(entries);
+    renderHotel();
+}
 async function handleHotelSubmit(e) {
     e.preventDefault();
     if (!isAdmin() || isBusy('hotel-save')) return;
@@ -333,26 +358,14 @@ async function handleHotelSubmit(e) {
     let end = parseInt(document.getElementById('hotel-end-day').value) || start;
     if (!name) return;
     if (end < start) [start, end] = [end, start];
+    const entries = mergeHotelEntries(currentHotels(), name, start, end);
     const result = await runOnce('hotel-save', [
         { el: document.getElementById('hotel-submit-btn'), label: '儲存中…' },
         { el: document.getElementById('hotel-cancel-btn') },
+        { el: document.getElementById('hotel-delete-btn') },
     ], async () => {
-        try {
-            for (let day = start; day <= end; day++) {
-                const existing = itineraryItems.filter(i => i.day === day && i.type === 'hotel')
-                    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0];
-                if (existing) {
-                    await updateDoc(doc(db, getItineraryPath(), existing.id), { text: name, updatedAt: Timestamp.now() });
-                } else {
-                    // 固定文件 ID：中途失敗重試時寫同一份，不會同一天多一筆住宿
-                    await setDoc(doc(db, getItineraryPath(), `hotel_${tripId}_day${day}`), {
-                        day, time: '15:00', text: name, stay: '', type: 'hotel', remark: '', highlight: false,
-                        createdAt: Timestamp.now(), updatedAt: Timestamp.now()
-                    }, { merge: true });
-                }
-            }
-            return true;
-        } catch (err) {
+        try { await saveHotelEntries(entries); return true; }
+        catch (err) {
             console.error("Save hotel failed", err);
             alert("儲存住宿失敗，請檢查網路或 Firebase 規則。");
             return false;
@@ -360,11 +373,45 @@ async function handleHotelSubmit(e) {
     });
     if (!result.skipped && result.value) window.closeHotelModal();
 }
+window.deleteHotelEntry = async function () {
+    if (!isAdmin() || isBusy('hotel-save')) return;
+    const entry = hotelForDay(currentHotels(), currentDay);
+    if (!entry || !confirm(`確定要清除 D${entry.startDay}–D${entry.endDay} 的住宿「${entry.name}」嗎？清除後這些日子不顯示住宿。`)) return;
+    const entries = mergeHotelEntries(currentHotels(), '', entry.startDay, entry.endDay);
+    const result = await runOnce('hotel-save', [
+        { el: document.getElementById('hotel-delete-btn'), label: '清除中…' },
+        { el: document.getElementById('hotel-submit-btn') },
+        { el: document.getElementById('hotel-cancel-btn') },
+    ], async () => {
+        try { await saveHotelEntries(entries); return true; }
+        catch (err) {
+            console.error("Delete hotel failed", err);
+            alert("清除住宿失敗，請檢查網路或 Firebase 規則。");
+            return false;
+        }
+    });
+    if (!result.skipped && result.value) window.closeHotelModal();
+};
 
 window.openHotelMap = () => {
-    const name = document.getElementById('hotel-name')?.innerText;
-    if (name && name !== '尚未決定住宿') window.openMap(name);
+    const entry = hotelForDay(currentHotels(), currentDay);
+    if (entry) window.openMap(entry.name);
 };
+
+// 讀雲端住宿設定：文件存在就以它為準（空陣列＝管理者已清除，不回退預設）；
+// 不存在才用 config 預設（中國行三間飯店），顯示不中斷。
+function fetchHotels() {
+    if (!db) return;
+    onSnapshot(doc(db, 'app_trips', `__hotels_${tripId}`), (snap) => {
+        if (snap.exists()) {
+            hotelEntries = normalizeHotels(snap.data().entries);
+            cacheHotels(hotelEntries);
+        } else {
+            hotelEntries = normalizeHotels(currentTrip.hotels);
+        }
+        renderHotel();
+    }, (err) => console.error("Fetch hotels failed", err));
+}
 
 window.addEventListener('load', () => {
     const titleEl = document.querySelector('#main-header h1');
@@ -382,5 +429,7 @@ window.addEventListener('load', () => {
     const hotelBtn = document.getElementById('btn-edit-hotel');
     if (hotelBtn) hotelBtn.classList.toggle('hidden', !isAdmin());
     document.getElementById('hotel-form')?.addEventListener('submit', handleHotelSubmit);
+    renderHotel();
+    fetchHotels();
     fetchItinerary();
 });

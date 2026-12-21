@@ -82,16 +82,19 @@
         <div id="header-decoration" class="absolute top-[-20px] right-[-20px] opacity-10 text-[8rem] rotate-12"><i class="fas fa-landmark"></i></div>
         <p class="text-sky-100 text-sm font-bold mb-1">目前進行中旅程</p>
         <h1 data-trip-name class="text-3xl font-black mb-2 tracking-tight">進行中旅程</h1>
-        <p id="trip-date" class="text-sky-100 font-medium mb-6">2027.01.30 - 2027.02.07</p>
-        <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl px-4 py-3 flex items-center gap-4">
+        <p id="trip-date" class="text-sky-100 font-medium mb-4">2027.01.30 - 2027.02.07</p>
+        <!-- 今日住宿：只顯示管理者以鉛筆填的住宿設定，沒設定就不顯示 -->
+        <div id="hotel-box" class="hidden bg-white/15 backdrop-blur-md border border-white/25 rounded-3xl px-4 py-3 items-center gap-4 mb-2">
             <div class="bg-white/20 w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"><i class="fas fa-bed"></i></div>
             <div class="min-w-0 flex-1">
                 <span class="block text-[11px] font-bold uppercase tracking-widest text-sky-100">今日住宿</span>
-                <span id="hotel-name" class="hotel-name block font-black">尚未決定住宿</span>
+                <span id="hotel-name" class="hotel-name block font-black"></span>
             </div>
             <button id="btn-edit-hotel" onclick="openHotelModal()" class="hidden bg-white/20 text-white w-11 h-11 rounded-xl font-black shrink-0 active:scale-95 transition-all" aria-label="修改今日住宿"><i class="fas fa-pen"></i></button>
             <button onclick="openHotelMap()" aria-label="地圖導航" title="地圖導航" class="bg-white text-theme w-11 h-11 rounded-xl text-lg font-black shrink-0 active:scale-95 transition-all flex items-center justify-center"><i class="fas fa-location-arrow"></i></button>
         </div>
+
+        <button id="btn-add-hotel" onclick="openHotelModal()" class="hidden bg-white/20 text-white text-sm font-black px-4 py-2 rounded-2xl active:scale-95 transition-all mb-2"><i class="fas fa-bed mr-1"></i>新增今日住宿</button>
 
         <!-- 西湖水波動態（江南行）／海浪（其他旅程） -->
         <svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto" aria-hidden="true">
@@ -205,12 +208,12 @@
         </div>
     </div>
 
-    <!-- 今日住宿修改（管理者）：改飯店名稱與適用天數範圍，同步雲端行程 -->
+    <!-- 今日住宿修改（管理者）：獨立住宿設定，不抓行程住宿項目，存雲端同步 -->
     <div id="hotel-modal" class="fixed inset-0 z-[1100] hidden">
         <div class="modal-backdrop absolute inset-0" onclick="closeHotelModal()"></div>
         <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[3rem] shadow-2xl p-8 transform transition-transform duration-300 translate-y-full" id="hotel-modal-content">
             <div class="flex justify-between items-center mb-6">
-                <h3 class="text-2xl font-black text-slate-800">修改住宿</h3>
+                <h3 id="hotel-modal-title" class="text-2xl font-black text-slate-800">修改住宿</h3>
                 <button onclick="closeHotelModal()" class="text-slate-300 hover:text-slate-500"><i class="fas fa-times-circle text-2xl"></i></button>
             </div>
             <form id="hotel-form" class="space-y-5">
@@ -228,10 +231,13 @@
                         <select id="hotel-end-day" class="form-input"></select>
                     </div>
                 </div>
-                <p class="text-sm text-slate-400 font-bold">儲存後，範圍內每一天的住宿都會改成這間飯店，並同步到所有裝置。</p>
-                <div class="modal-actions pt-4 flex gap-3">
-                    <button type="button" id="hotel-cancel-btn" onclick="closeHotelModal()" class="flex-1 bg-slate-100 font-black py-4 rounded-2xl active:scale-95 transition-all">取消</button>
-                    <button type="submit" id="hotel-submit-btn" class="btn-theme-primary flex-1 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存住宿</button>
+                <p class="text-sm text-slate-400 font-bold">儲存後，範圍內每一天的今日住宿都會顯示這間飯店，並同步到所有裝置。沒設定的日子不顯示住宿。</p>
+                <div class="modal-actions pt-4 flex flex-col gap-3">
+                    <div class="flex gap-3">
+                        <button type="button" id="hotel-cancel-btn" onclick="closeHotelModal()" class="flex-1 bg-slate-100 font-black py-4 rounded-2xl active:scale-95 transition-all">取消</button>
+                        <button type="submit" id="hotel-submit-btn" class="btn-theme-primary flex-1 text-white py-4 rounded-2xl font-black shadow-xl active:scale-95 transition-all">儲存住宿</button>
+                    </div>
+                    <button type="button" id="hotel-delete-btn" onclick="deleteHotelEntry()" class="hidden w-full bg-red-50 text-red-500 font-black py-3 rounded-2xl active:scale-95 transition-all">清除這段住宿</button>
                 </div>
             </form>
         </div>

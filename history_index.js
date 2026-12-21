@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, updateDoc, setDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
+import { trips, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay } from './data/config.js';
 import { runOnce, isBusy, newDocId } from './data/busy.js';
 
 // --- INITIALIZE FIREBASE ---
@@ -20,6 +20,22 @@ const mapLinks = getMapLinks(currentTrip); // 中國=高德(App深連結)+Google
 // --- GLOBALS ---
 let currentDay = 1;
 let items = [];
+// 該晚住宿與主頁同源：獨立住宿設定（雲端 __hotels_<tripId>，無則 config 預設），不抓行程住宿項目
+let hotelEntries = normalizeHotels(currentTrip.hotels);
+function renderHotelCard() {
+    const card = document.getElementById('accommodation-card');
+    const entry = hotelForDay(hotelEntries, currentDay);
+    if (card) card.classList.toggle('hidden', !entry);
+    const hotelEl = document.getElementById('hotel-name');
+    if (entry && hotelEl) hotelEl.innerText = entry.name;
+}
+function fetchHotels() {
+    if (!db || !tripId) return;
+    onSnapshot(doc(db, 'app_trips', `__hotels_${tripId}`), (snap) => {
+        hotelEntries = snap.exists() ? normalizeHotels(snap.data().entries) : normalizeHotels(currentTrip.hotels);
+        renderHotelCard();
+    }, (err) => console.error('Fetch hotels failed', err));
+}
 let pendingItineraryId=null; // 新增行程固定文件 ID，失敗重試不重複新增
 
 const getItineraryPath = () => `${tripId}_itineraries`;
@@ -141,6 +157,7 @@ window.switchDay = function (day) {
 }
 
 function renderItinerary() {
+    renderHotelCard();
     const container = document.getElementById('itinerary-container');
     if (!container) return;
     const dayItems = items.filter(item => item.day === currentDay).sort((a, b) => a.time.localeCompare(b.time));
@@ -174,11 +191,6 @@ function renderItinerary() {
             </div>
         `;
         }).join('');
-    const hotelEl = document.getElementById('hotel-name');
-    if (hotelEl) {
-        const hotelItem = dayItems.find(i => i.type === 'hotel');
-        hotelEl.innerText = hotelItem ? hotelItem.text.replace('今晚住宿：', '') : "尚未紀錄";
-    }
 }
 
 
@@ -277,6 +289,7 @@ window.deleteItineraryItem=async function(){
 // --- INIT ---
 window.onload = () => {
     setupUI();
+    fetchHotels();
     fetchItinerary();
     const addBtn=document.getElementById('btn-add-event');if(addBtn){addBtn.classList.toggle('hidden',!isAdmin());addBtn.addEventListener('click',()=>window.openItineraryModal());}
     document.getElementById('itinerary-form')?.addEventListener('submit',handleItinerarySubmit);

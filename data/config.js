@@ -32,6 +32,12 @@ export const trips = [
             { from: '2027-02-02', to: '2027-02-03', city: 2 },
             { from: '2027-02-04', to: '2027-02-07', city: 3 }
         ],
+        // 今日住宿預設設定（獨立於行程裡的住宿項目，管理者以鉛筆修改後存雲端覆寫）
+        hotels: [
+            { name: '漢庭飯店（杭州西湖中國美院店）', startDay: 1, endDay: 3 },
+            { name: '蘇州吳宮泛太平洋酒店', startDay: 4, endDay: 5 },
+            { name: '如家精選飯店（徐家匯上海體育館地鐵站店）', startDay: 6, endDay: 8 }
+        ],
         flights: []
     },
     {
@@ -212,6 +218,31 @@ export function parseWeatherCityNames(text) {
     return [...new Set(String(text || '').split(/[,，、・/／;；\n]+/).map(x => x.trim()).filter(Boolean))];
 }
 
+// ===== 今日住宿設定（獨立於行程住宿項目）=====
+// 管理者在主頁以鉛筆修改，存 Firestore app_trips/__hotels_<tripId>（docType:'hotels'）
+// entries: [{ name, startDay, endDay }]；沒設定該天就不顯示住宿框。
+export function normalizeHotels(list) {
+    if (!Array.isArray(list)) return [];
+    return list
+        .filter(h => h && String(h.name || '').trim() && Number(h.startDay) >= 1 && Number(h.endDay) >= Number(h.startDay))
+        .map(h => ({ name: String(h.name).trim(), startDay: Number(h.startDay), endDay: Number(h.endDay) }))
+        .sort((a, b) => a.startDay - b.startDay);
+}
+export function hotelForDay(hotels, day) {
+    return normalizeHotels(hotels).find(h => day >= h.startDay && day <= h.endDay) || null;
+}
+// 把 name 套用到 startDay–endDay：既有設定與範圍重疊的部分被切掉（跨界的保留界外段）
+export function mergeHotelEntries(hotels, name, startDay, endDay) {
+    const kept = [];
+    normalizeHotels(hotels).forEach(h => {
+        if (h.endDay < startDay || h.startDay > endDay) { kept.push(h); return; }
+        if (h.startDay < startDay) kept.push({ ...h, endDay: startDay - 1 });
+        if (h.endDay > endDay) kept.push({ ...h, startDay: endDay + 1 });
+    });
+    if (String(name || '').trim()) kept.push({ name: String(name).trim(), startDay, endDay });
+    return normalizeHotels(kept);
+}
+
 
 // 跨裝置同步合併（含刪除墓碑）：
 // - 雲端 deleted:true 文件＝墓碑，其他裝置看到就移除本機該旅程、不再推回。
@@ -222,8 +253,8 @@ export function parseWeatherCityNames(text) {
 export function mergeTripSync({ local = [], cloud = [], localDeleted = {}, syncedIds = [], builtinIds = [], now = Date.now() } = {}) {
     const builtin = new Set(builtinIds);
     const cloudLive = new Map(), cloudTomb = new Map();
-    cloud.filter(t => t && t.id && t.docType !== 'settings' && t.id !== '__settings').forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
-    const localMap = new Map(local.filter(t => t && t.id && !t.deleted && t.docType !== 'settings' && t.id !== '__settings').map(t => [t.id, t]));
+    cloud.filter(t => t && t.id && t.docType !== 'settings' && t.docType !== 'hotels' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_')).forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
+    const localMap = new Map(local.filter(t => t && t.id && !t.deleted && t.docType !== 'settings' && t.docType !== 'hotels' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_')).map(t => [t.id, t]));
     const deletedMap = { ...localDeleted };
     const merged = [], removedIds = [], pushTombstones = [];
     const ids = new Set([...localMap.keys(), ...cloudLive.keys(), ...cloudTomb.keys(), ...Object.keys(deletedMap)]);
