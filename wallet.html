@@ -58,7 +58,7 @@
 
 </head>
 
-<body class="pb-32 bg-slate-50 no-bounce">
+<body class="pb-28 bg-slate-50 no-bounce">
 
     <div id="loading-overlay" role="status" aria-live="polite">
         <div class="travel-loader" aria-hidden="true">
@@ -80,9 +80,9 @@
     </div>
 
     <!-- Header -->
-    <header class="coastal-gradient pt-6 pb-12 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
+    <header class="coastal-gradient pt-5 pb-9 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden">
         <div class="header-lantern" aria-hidden="true"><span class="header-lantern-string"></span><span class="header-lantern-roof"></span><span class="header-lantern-body"><span class="header-lantern-char">春</span><span class="header-lantern-plum"></span></span><span class="header-lantern-base"></span><span class="header-lantern-tassel"></span></div>
-        <div class="relative z-10 flex flex-col gap-6">
+        <div class="relative z-10 flex flex-col gap-3">
             <div class="px-1 text-white">
                 <p data-trip-name class="text-sky-100 text-sm font-bold mb-1">進行中旅程</p>
                 <h1 data-no-auto-title class="text-3xl font-black mb-1 tracking-tight drop-shadow-md">匯率計算機</h1>
@@ -105,12 +105,12 @@
     </header>
 
     <!-- Main Content Area -->
-    <main id="main-content" class="px-4 mt-2">
+    <main id="main-content" class="px-4 mt-1">
         <!-- CALCULATOR Section -->
         <section id="page-wallet" class="tab-page">
-            <div class="bg-white rounded-[2rem] p-4 shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="bg-white rounded-[2rem] p-3 shadow-2xl border border-slate-100 overflow-hidden">
                 <!-- Currency Selector -->
-                <div class="flex bg-slate-100 rounded-2xl p-1 mb-4">
+                <div class="flex bg-slate-100 rounded-2xl p-1 mb-2.5">
                     <button onclick="setCurrency('CNY')" id="tab-CNY"
                         class="flex-1 py-1 rounded-xl text-sm font-bold text-slate-400 transition-all">人民幣</button>
                     <button onclick="setCurrency('JPY')" id="tab-JPY"
@@ -126,7 +126,7 @@
                 </div>
 
                 <!-- Top Info -->
-                <div class="flex flex-wrap justify-start items-center gap-2 mb-4">
+                <div class="flex flex-wrap justify-start items-center gap-2 mb-2.5">
                     <button onclick="changeFxRate()" id="fx-rate-display"
                         class="chip-theme px-4 py-1.5 rounded-full text-xs font-bold tracking-wider active:scale-95 transition-transform">
                         匯率 CNY : 4.94
@@ -140,7 +140,7 @@
                 <div class="space-y-1.5 mb-2 relative">
                     <div class="relative">
                         <div id="calc-display"
-                            class="w-full bg-slate-50 border-none px-6 py-2 rounded-xl text-base font-black text-right shadow-inner min-h-[48px] flex items-center justify-end break-all overflow-y-auto pr-16">
+                            class="w-full bg-slate-50 border-none px-6 py-2 rounded-xl text-base font-black text-right shadow-inner min-h-[42px] flex items-center justify-end break-all overflow-y-auto pr-16">
                             0</div>
                     </div>
 
@@ -149,7 +149,7 @@
                         <i class="fas fa-exchange-alt rotate-90"></i>
                     </button>
 
-                    <div class="bg-theme p-3 rounded-2xl shadow-lg relative overflow-hidden">
+                    <div class="bg-theme p-2.5 rounded-2xl shadow-lg relative overflow-hidden">
                         <div class="absolute top-0 right-0 p-4 opacity-10">
                             <i class="fas fa-coins text-4xl text-white"></i>
                         </div>
@@ -191,7 +191,7 @@
                     完成計算 (=)
                 </button>
             </div>
-            <div class="h-10"></div>
+            <div class="h-4"></div>
         </section>
     </main>
 

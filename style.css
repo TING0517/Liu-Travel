@@ -296,13 +296,13 @@ input:focus {
 
 /* Calculator Keypad */
 .calc-btn {
-    height: 60px;
+    height: 50px;
     background: white;
     border-radius: 1rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     font-weight: 700;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
     transition: all 0.2s;
@@ -571,11 +571,11 @@ body.theme-jiangnan .btn-accent {
     color: #fff;
 }
 
-/* 天氣地點切換：數量動態（1~6+ 個），每排 2 格、格子等寬，奇數最後一格置中 */
+/* 天氣地點切換：數量動態（1~6+ 個），每排 2 格、格子等寬，奇數最後一格靠左 */
 .weather-tabs {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 0.75rem;
 }
 .weather-tabs .weather-tab {

@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId, findTrip, getMapLinks, isAdmin } from './data/config.js';
+import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
 
 let db;
 try {
@@ -15,7 +15,7 @@ let currentDay = 1;
 let itineraryItems = [];
 const tripId = getCurrentTripId();
 const currentTrip = findTrip(tripId);
-const mapLinks = getMapLinks(currentTrip); // 中國=高德+大眾點評，其他=Google 地圖+食記推薦
+const mapLinks = getMapLinks(currentTrip); // 中國=高德(App深連結)+Google美食，韓國=Naver，其他=Google
 const getItineraryPath = () => `${tripId}_itineraries`;
 
 const TYPE_INFO = {
@@ -254,8 +254,8 @@ function renderItinerary() {
     }).join('');
 }
 
-// 地圖/美食依旅程國家：中國用高德＋大眾點評，其他國家用 Google 地圖＋食記推薦
-window.openMap = (q) => window.open(mapLinks.mapUrl(q), '_blank');
+// 地圖/美食依旅程國家：中國高德深連結開 App（失敗 fallback 網頁）＋Google 美食
+window.openMap = (q) => openMapLink(mapLinks, q);
 window.openBlog = (q) => window.open(mapLinks.foodUrl(q), '_blank');
 // 今日住宿修改（管理者）：主頁住宿框的鉛筆按鈕，改飯店名稱與適用天數範圍。
 // 直接更新雲端行程中 type=hotel 的項目（沒有就新增），所有裝置同步顯示。

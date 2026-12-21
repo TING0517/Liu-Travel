@@ -338,8 +338,8 @@ export function resolveTheme(trip) {
     return THEMES.neutral;
 }
 
-// 地圖/美食連結：中國用高德＋大眾點評、韓國用 Naver Map＋Naver 搜尋、
-// 日本、泰國、越南與其他國家用 Google Maps＋Google 食記搜尋
+// 地圖/美食連結：中國用高德（深連結開 App，失敗 fallback 網頁版）＋Google 美食搜尋、
+// 韓國用 Naver Map＋Naver 搜尋、日本、泰國、越南與其他國家用 Google Maps＋Google 食記搜尋
 export function getMapLinks(trip) {
     const country = resolveCountry(trip);
     if (country === 'korea') {
@@ -353,9 +353,16 @@ export function getMapLinks(trip) {
     if (country === 'china') {
         return {
             mapLabel: '高德地圖',
-            foodLabel: '大眾點評',
+            foodLabel: 'Google 美食',
             mapUrl: q => `https://uri.amap.com/search?keyword=${encodeURIComponent(q)}`,
-            foodUrl: q => `https://m.dianping.com/search/keyword/1/0_${encodeURIComponent(q)}`
+            // 高德 App 深連結：iOS iosamap://、Android androidamap://，依平台選 scheme
+            mapAppUrl: q => {
+                const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+                if (/iPhone|iPad|iPod/i.test(ua)) return `iosamap://poi?sourceApplication=LiuTravel&name=${encodeURIComponent(q)}&dev=0`;
+                if (/Android/i.test(ua)) return `androidamap://poi?sourceApplication=LiuTravel&keywords=${encodeURIComponent(q)}&dev=0`;
+                return null;
+            },
+            foodUrl: q => `https://www.google.com/search?q=${encodeURIComponent(q + ' 美食推薦')}`
         };
     }
     return {
@@ -364,4 +371,19 @@ export function getMapLinks(trip) {
         mapUrl: q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
         foodUrl: q => `https://www.google.com/search?q=${encodeURIComponent(q + ' 食記推薦')}`
     };
+}
+
+// 開地圖：有 App 深連結（中國高德）先試開 App，1.5 秒內頁面沒被切到背景
+// （代表 App 沒開起來/未安裝）就 fallback 網頁版；其他國家直接開網頁版
+export function openMapLink(mapLinks, q) {
+    const appUrl = mapLinks && mapLinks.mapAppUrl ? mapLinks.mapAppUrl(q) : null;
+    if (!appUrl) { window.open(mapLinks.mapUrl(q), '_blank'); return; }
+    let hidden = false;
+    const onVis = () => { if (document.hidden) hidden = true; };
+    document.addEventListener('visibilitychange', onVis);
+    window.location.href = appUrl;
+    setTimeout(() => {
+        document.removeEventListener('visibilitychange', onVis);
+        if (!hidden && !document.hidden) window.open(mapLinks.mapUrl(q), '_blank');
+    }, 1500);
 }

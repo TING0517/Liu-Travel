@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, addDoc, updateDoc, deleteDoc, Timestamp, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, findTrip, getMapLinks, isAdmin } from './data/config.js';
+import { trips, findTrip, getMapLinks, openMapLink, isAdmin } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
@@ -14,7 +14,7 @@ try {
 const urlParams = new URLSearchParams(window.location.search);
 const tripId = urlParams.get('tripId');
 const currentTrip = findTrip(tripId);
-const mapLinks = getMapLinks(currentTrip); // 中國=高德+大眾點評，其他=Google 地圖+食記推薦
+const mapLinks = getMapLinks(currentTrip); // 中國=高德(App深連結)+Google美食，韓國=Naver，其他=Google
 
 // --- GLOBALS ---
 let currentDay = 1;
@@ -166,7 +166,7 @@ function renderItinerary() {
                     ${item.remark ? `<p class="text-sm text-slate-400">${String(item.remark).replace(/</g,'&lt;')}</p>` : ''}
                     <div class="flex gap-3 mt-3">
                         <button onclick="openMap(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="chip-theme text-xs font-bold px-4 py-2 rounded-xl"><i class="fas fa-map-marker-alt mr-1"></i> ${mapLinks.mapLabel}</button>
-                        ${item.type==='food'?`<button onclick="openDianping(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="chip-theme-food text-xs font-bold px-4 py-2 rounded-xl"><i class="fas fa-utensils mr-1"></i> ${mapLinks.foodLabel}</button>`:''}
+                        ${item.type==='food'?`<button onclick="openBlog(this.dataset.q)" data-q="${String(item.text??'').replace(/"/g,'&quot;')}" class="chip-theme-food text-xs font-bold px-4 py-2 rounded-xl"><i class="fas fa-utensils mr-1"></i> ${mapLinks.foodLabel}</button>`:''}
                     </div>
                 </div>
             </div>
@@ -181,8 +181,8 @@ function renderItinerary() {
 
 
 // --- 行程編輯（新增／修改／刪除）---
-window.openMap=(q)=>window.open(mapLinks.mapUrl(q),'_blank');
-window.openDianping=(q)=>window.open(mapLinks.foodUrl(q),'_blank');
+window.openMap=(q)=>openMapLink(mapLinks,q);
+window.openBlog=(q)=>window.open(mapLinks.foodUrl(q),'_blank');
 function tripDaysCount(){
     const start=new Date(currentTrip.startDate+'T00:00:00');
     const end=new Date(currentTrip.endDate+'T00:00:00');
