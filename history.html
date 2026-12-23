@@ -287,7 +287,7 @@
                     <div class="p-6">
                         <div class="flex gap-3">
                         ${t.pdfUrl?
-                            `<a href="${esc(t.pdfUrl)}" target="_blank" rel="noopener" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-file-pdf text-red-500"></i> 行程</a>`
+                            `<button onclick="handleOpenTripPdf('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-file-pdf text-red-500"></i> 行程</button>`
                         :
                             `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
                              <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
@@ -305,6 +305,25 @@
                     </div>
                 </div>`).join('');
         }
+
+        // PDF 開啟方式依平台分流：iOS 與桌機可直接開啟 PDF；
+        // Android 及其他不能內嵌開啟的行動平台，先跳「文件已經準備好」中間頁再開啟/下載
+        function canOpenPdfDirectly(ua=navigator.userAgent,platform=navigator.platform||'',maxTouchPoints=navigator.maxTouchPoints||0){
+            if(/Android/i.test(ua))return false;
+            if(/iPad|iPhone|iPod/i.test(ua))return true;
+            if(platform==='MacIntel'&&maxTouchPoints>1)return true; // iPadOS 桌機版 UA
+            if(/Mobile|Tablet|webOS|BlackBerry|Opera Mini|IEMobile|Kindle|Silk/i.test(ua))return false;
+            return true; // 桌機
+        }
+        window.handleOpenTripPdf=(tripId)=>{
+            const t=getAllTrips().find(x=>x.id===tripId);
+            if(!t||!t.pdfUrl)return;
+            if(canOpenPdfDirectly()){
+                window.open(encodeURI(t.pdfUrl),'_blank','noopener');
+            }else{
+                window.location.href=`history_pdf.html?tripId=${encodeURIComponent(t.id)}&pdfUrl=${encodeURIComponent(t.pdfUrl)}`;
+            }
+        };
 
         function renderAdminUI(){
             document.getElementById('btn-add-trip')?.classList.toggle('hidden',!isAdmin());

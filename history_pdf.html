@@ -103,6 +103,10 @@
                 class="bg-slate-800 text-white font-bold text-lg px-8 py-4 rounded-full shadow-xl shadow-slate-800/30 active:scale-95 transition-all flex items-center gap-3">
                 <i class="fas fa-external-link-alt mt-[-1px]"></i> 開啟 PDF 行程手冊
             </button>
+            <a id="mobile-download-btn" href="#" download
+                class="mt-4 bg-white text-slate-800 font-bold text-lg px-8 py-4 rounded-full shadow-xl shadow-slate-800/10 active:scale-95 transition-all flex items-center gap-3">
+                <i class="fas fa-download mt-[-1px]"></i> 下載 PDF 行程手冊
+            </a>
         </div>
     </main>
 
@@ -156,6 +160,8 @@
                 const fallback = document.getElementById('mobile-fallback');
                 fallback.classList.remove('hidden');
                 fallback.classList.add('flex');
+
+                document.getElementById('mobile-download-btn').href = encodedPdfUrl;
 
                 document.getElementById('mobile-open-btn').addEventListener('click', () => {
                     // 下載或開啟時不帶入 #hash，避免特定系統無法開啟

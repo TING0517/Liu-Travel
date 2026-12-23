@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-v4.35'; // 每次更新程式碼後，請修改此版本號
+const CACHE_NAME = 'travel-v4.36'; // 每次更新程式碼後，請修改此版本號
 
 const ASSETS = [
   './',
@@ -9,6 +9,7 @@ const ASSETS = [
   'history.html',
   'history_index.html',
   'history_ledger.html',
+  'history_pdf.html',
   'expenses_2026_kobe.html',
   'style.css',
   'index.js',
