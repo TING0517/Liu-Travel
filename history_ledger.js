@@ -206,7 +206,7 @@ function renderDaySelector() {
     allUniqueDates.forEach((date) => {
         const isTripDay = dateRange.includes(date);
         const dayIdx = dateRange.indexOf(date);
-        const dayLabel = isTripDay ? `D${dayIdx + 1}` : 'Extra';
+        const dayLabel = isTripDay ? `Day${dayIdx + 1}` : 'Extra';
         const displayDate = date.split('-').slice(1).join('/');
 
         html += `

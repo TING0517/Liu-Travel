@@ -86,7 +86,7 @@ function renderDaySelector() {
         const d = dateOfDay(i);
         html += `<button onclick="switchDay(${i})" data-day="${i}"
             class="day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${i === currentDay ? 'active-day' : ''}">
-            <span class="block text-[12px] opacity-50 uppercase mb-1">D${i}</span>${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}
+            <span class="block text-[12px] opacity-50 uppercase mb-1">Day${i}</span>${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}
         </button>`;
     }
     container.innerHTML = html;
@@ -94,7 +94,7 @@ function renderDaySelector() {
     if (daySelect) {
         daySelect.innerHTML = Array.from({ length: tripDaysCount() }, (_, i) => {
             const d = dateOfDay(i + 1);
-            return `<option value="${i + 1}">D${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
+            return `<option value="${i + 1}">Day${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
         }).join('');
     }
 }
@@ -324,7 +324,7 @@ window.openHotelModal = function () {
     document.getElementById('hotel-name-input').value = entry ? entry.name : '';
     const opts = Array.from({ length: tripDaysCount() }, (_, i) => {
         const d = dateOfDay(i + 1);
-        return `<option value="${i + 1}">D${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
+        return `<option value="${i + 1}">Day${i + 1}（${d.getMonth() + 1}/${d.getDate()}）</option>`;
     }).join('');
     const startSel = document.getElementById('hotel-start-day');
     const endSel = document.getElementById('hotel-end-day');
@@ -376,7 +376,7 @@ async function handleHotelSubmit(e) {
 window.deleteHotelEntry = async function () {
     if (!isAdmin() || isBusy('hotel-save')) return;
     const entry = hotelForDay(currentHotels(), currentDay);
-    if (!entry || !confirm(`確定要清除 D${entry.startDay}–D${entry.endDay} 的住宿「${entry.name}」嗎？清除後這些日子不顯示住宿。`)) return;
+    if (!entry || !confirm(`確定要清除 Day${entry.startDay}–Day${entry.endDay} 的住宿「${entry.name}」嗎？清除後這些日子不顯示住宿。`)) return;
     const entries = mergeHotelEntries(currentHotels(), '', entry.startDay, entry.endDay);
     const result = await runOnce('hotel-save', [
         { el: document.getElementById('hotel-delete-btn'), label: '清除中…' },

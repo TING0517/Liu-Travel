@@ -135,7 +135,7 @@ function renderDaySelector() {
         html += `
             <button onclick="window.switchDay(${i})" data-day="${i}"
                 class="day-btn snap-center flex-shrink-0 bg-white border border-slate-100 font-bold text-center ${i === currentDay ? 'active-day' : ''}">
-                <span class="block text-[12px] opacity-50 uppercase mb-1">D${i}</span>
+                <span class="block text-[12px] opacity-50 uppercase mb-1">Day${i}</span>
                 ${dateStr}
             </button>
         `;
@@ -210,7 +210,7 @@ window.openItineraryModal=function(eventId=null){
     pendingItineraryId=eventId?null:newDocId('event');
     document.getElementById('event-id').value='';
     const daySelect=document.getElementById('event-day');
-    daySelect.innerHTML=Array.from({length:tripDaysCount()},(_,i)=>`<option value="${i+1}">D${i+1}</option>`).join('');
+    daySelect.innerHTML=Array.from({length:tripDaysCount()},(_,i)=>`<option value="${i+1}">Day${i+1}</option>`).join('');
     daySelect.value=currentDay;
     const delBtn=document.getElementById('event-delete-btn');
     if(eventId){

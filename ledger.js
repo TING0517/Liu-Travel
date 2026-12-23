@@ -39,7 +39,7 @@ const TRIP_DATES = {};
     let i = 1;
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1), i++) {
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        TRIP_DATES[key] = `D${i}`;
+        TRIP_DATES[key] = `Day${i}`;
     }
 })();
 

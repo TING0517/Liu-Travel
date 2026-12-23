@@ -287,7 +287,7 @@
                     <div class="p-6">
                         <div class="flex gap-3">
                         ${t.pdfUrl?
-                            `<button onclick="window.location.href='history_pdf.html?tripId=${t.id}&pdfUrl='+encodeURIComponent('${esc(t.pdfUrl)}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-file-pdf text-red-500"></i> PDF 行程檔</button>`
+                            `<a href="${esc(t.pdfUrl)}" target="_blank" rel="noopener" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-file-pdf text-red-500"></i> 行程</a>`
                         :
                             `<button onclick="handleViewTrip('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-calendar-alt icon-theme"></i> 行程</button>
                              <button onclick="handleViewLedger('${t.id}')" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-800 font-black py-4 rounded-3xl transition-all flex items-center justify-center gap-2"><i class="fas fa-receipt icon-theme"></i> 花費</button>`}
