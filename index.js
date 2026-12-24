@@ -1,8 +1,9 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, collection, onSnapshot, query, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, query, orderBy, limit, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay, mergeHotelEntries } from './data/config.js';
 import { runOnce, isBusy, newDocId } from './data/busy.js';
+import { pushState, pushStateText, enablePush, publishNotification } from './data/push.js';
 
 let db;
 try {
@@ -413,6 +414,145 @@ function fetchHotels() {
     }, (err) => console.error("Fetch hotels failed", err));
 }
 
+
+// ===== 通知中心 =====
+// 清單讀 Firestore notifications（新到舊）；未讀以 localStorage lastRead 時間判定，
+// 開啟通知中心後更新 lastRead、鈴鐺數量歸零。
+let notifications = [];
+let notificationsLoaded = false;
+let notificationsError = false;
+const LAST_READ_KEY = 'notificationsLastReadAt';
+function lastReadAt() {
+    try { return Number(localStorage.getItem(LAST_READ_KEY) || 0) || 0; } catch (e) { return 0; }
+}
+function notificationTime(n) {
+    if (typeof n.createdAt === 'number') return n.createdAt;
+    if (n.createdAt && typeof n.createdAt.toMillis === 'function') return n.createdAt.toMillis();
+    return 0;
+}
+function unreadCount() {
+    const last = lastReadAt();
+    return notifications.filter(n => notificationTime(n) > last).length;
+}
+function renderNotificationBadge() {
+    const badge = document.getElementById('notification-badge');
+    if (!badge) return;
+    const count = unreadCount();
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+    badge.classList.toggle('flex', count > 0);
+}
+function markNotificationsRead() {
+    const latest = notifications.reduce((max, n) => Math.max(max, notificationTime(n)), 0);
+    try { localStorage.setItem(LAST_READ_KEY, String(Math.max(latest, lastReadAt()))); } catch (e) { /* 忽略 */ }
+    renderNotificationBadge();
+}
+function formatNotificationTime(ms) {
+    if (!ms) return '';
+    return new Date(ms).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function renderNotificationList() {
+    const list = document.getElementById('notification-list');
+    if (!list) return;
+    if (notificationsError) {
+        list.innerHTML = '<p class="text-slate-400 font-bold text-center py-8">通知讀取失敗，請確認網路後再試。</p>';
+        return;
+    }
+    if (!notificationsLoaded) {
+        list.innerHTML = '<p class="text-slate-400 font-bold text-center py-8">通知載入中…</p>';
+        return;
+    }
+    if (!notifications.length) {
+        list.innerHTML = '<p class="text-slate-400 font-bold text-center py-8">目前還沒有通知</p>';
+        return;
+    }
+    list.innerHTML = notifications.map(n => `
+        <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+                <div class="font-black text-slate-800 break-words min-w-0">${esc(n.title || '')}</div>
+                <div class="text-xs text-slate-400 font-bold shrink-0 pt-0.5">${esc(formatNotificationTime(notificationTime(n)))}</div>
+            </div>
+            <p class="text-slate-600 font-bold mt-1 whitespace-pre-wrap break-words">${esc(n.body || '')}</p>
+        </div>`).join('');
+}
+function fetchNotifications() {
+    if (!db) { notificationsError = true; renderNotificationList(); return; }
+    const q = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(50));
+    onSnapshot(q, (snap) => {
+        notifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        notificationsLoaded = true;
+        notificationsError = false;
+        renderNotificationList();
+        // 通知中心開著時收到新通知，視為已查看，數量保持歸零
+        const modal = document.getElementById('notification-modal');
+        if (modal && !modal.classList.contains('hidden')) markNotificationsRead();
+        else renderNotificationBadge();
+    }, (err) => {
+        console.error('Fetch notifications failed', err);
+        notificationsError = true;
+        renderNotificationList();
+    });
+}
+// 推播開啟狀態：權限已允許且已註冊 token 才算開啟；已開啟按鈕灰色 disabled，不可點關閉
+function pushEnabled() {
+    try { return pushState() === 'granted' && !!localStorage.getItem('pushToken'); } catch (e) { return false; }
+}
+function renderPushStatus() {
+    const el = document.getElementById('push-status');
+    if (el) el.textContent = pushStateText(pushState());
+    const btn = document.getElementById('btn-enable-push');
+    if (!btn) return;
+    if (pushEnabled()) {
+        btn.textContent = '通知已開啟';
+        btn.disabled = true;
+        btn.classList.remove('btn-theme-primary', 'active:scale-95', 'text-white');
+        btn.classList.add('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
+    } else {
+        btn.textContent = '開啟通知';
+        btn.disabled = false;
+        btn.classList.add('btn-theme-primary', 'active:scale-95', 'text-white');
+        btn.classList.remove('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
+    }
+}
+async function handleEnablePush() {
+    if (pushEnabled()) return;
+    const btn = document.getElementById('btn-enable-push');
+    const result = await runOnce('enable-push', [{ el: btn, label: '開啟中…' }], () => enablePush());
+    if (result.skipped) return;
+    alert(result.value.message);
+    renderPushStatus();
+}
+async function handlePublish() {
+    if (!isAdmin()) return;
+    const btn = document.getElementById('btn-publish');
+    const title = document.getElementById('publish-title').value;
+    const body = document.getElementById('publish-body').value;
+    const result = await runOnce('publish-notification', [{ el: btn, label: '發布中…' }], () => publishNotification(title, body));
+    if (result.skipped) return;
+    alert(result.value.message);
+    if (result.value.ok) {
+        document.getElementById('publish-title').value = '';
+        document.getElementById('publish-body').value = '';
+    }
+}
+window.openNotificationCenter = () => {
+    renderPushStatus();
+    const toggle = document.getElementById('btn-toggle-publish');
+    if (toggle) {
+        toggle.classList.toggle('hidden', !isAdmin());
+        toggle.classList.toggle('flex', isAdmin());
+    }
+    if (!isAdmin()) document.getElementById('admin-publish-box')?.classList.add('hidden');
+    renderNotificationList();
+    document.getElementById('notification-modal').classList.remove('hidden');
+    markNotificationsRead();
+};
+window.closeNotificationCenter = () => document.getElementById('notification-modal').classList.add('hidden');
+window.togglePublishBox = () => {
+    if (!isAdmin()) return;
+    document.getElementById('admin-publish-box')?.classList.toggle('hidden');
+};
+
 window.addEventListener('load', () => {
     const titleEl = document.querySelector('#main-header h1');
     if (titleEl) titleEl.innerText = currentTrip.name;
@@ -432,4 +572,7 @@ window.addEventListener('load', () => {
     renderHotel();
     fetchHotels();
     fetchItinerary();
+    fetchNotifications();
+    document.getElementById('btn-enable-push')?.addEventListener('click', handleEnablePush);
+    document.getElementById('btn-publish')?.addEventListener('click', handlePublish);
 });

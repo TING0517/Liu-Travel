@@ -146,20 +146,6 @@
         <div id="trips-container" class="space-y-6">
             <!-- Trips will be injected here -->
         </div>
-        <!-- 推播通知：每台裝置點一次開啟；管理者登入後可發布通知 -->
-        <div class="bg-white rounded-3xl shadow-sm p-5 mt-2 mb-2">
-            <div class="flex items-center justify-between gap-3">
-                <div class="font-black text-slate-700"><i class="fas fa-bell mr-1"></i> 推播通知</div>
-                <button id="btn-enable-push" class="btn-theme-primary text-white font-black py-2 px-4 rounded-2xl active:scale-95 transition-all shrink-0">開啟通知</button>
-            </div>
-            <p id="push-status" class="text-sm text-slate-500 font-bold mt-2"></p>
-            <div id="admin-publish-box" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-3">
-                <div class="font-black text-slate-700"><i class="fas fa-paper-plane mr-1"></i> 發布通知（管理者）</div>
-                <input id="publish-title" class="form-input" placeholder="通知標題">
-                <textarea id="publish-body" class="form-input" rows="3" placeholder="通知內容"></textarea>
-                <button id="btn-publish" class="btn-theme-primary w-full text-white font-black py-3 rounded-2xl active:scale-95 transition-all">發布通知</button>
-            </div>
-        </div>
         <!-- 管理者登入（清單最後面）：登入後才能新增/修改旅程與行程、設定進行中旅程 -->
         <div class="text-center pt-2 pb-10">
             <button id="btn-admin-login" class="text-slate-400 font-bold text-sm py-3 px-5 active:scale-95 transition-all">
@@ -258,7 +244,6 @@
         import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync, isAdmin, setAdmin, verifyAdminPassword, parseWeatherCityNames, ADMIN_PASSWORD_HASH } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
         import { runOnce, isBusy } from './data/busy.js';
-        import { pushState, pushStateText, enablePush, publishNotification } from './data/push.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
         import { getFirestore, collection, doc, setDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
         import { firebaseConfig } from './firebase-config.js';
@@ -344,7 +329,6 @@
             document.getElementById('btn-add-trip')?.classList.toggle('hidden',!isAdmin());
             document.getElementById('btn-admin-login')?.classList.toggle('hidden',isAdmin());
             document.getElementById('btn-admin-logout')?.classList.toggle('hidden',!isAdmin());
-            document.getElementById('admin-publish-box')?.classList.toggle('hidden',!isAdmin());
         }
         window.openAdminLogin=()=>{
             document.getElementById('admin-login-password').value='';
@@ -370,33 +354,6 @@
             setAdmin(false);
             renderAdminUI();renderTrips();
         };
-        // 推播通知：開啟（每台裝置點一次）與管理者發布
-        function renderPushStatus(){
-            const el=document.getElementById('push-status');
-            if(el)el.textContent=pushStateText(pushState());
-            const btn=document.getElementById('btn-enable-push');
-            if(btn)btn.textContent=pushState()==='granted'?'通知已開啟':'開啟通知';
-        }
-        async function handleEnablePush(){
-            const btn=document.getElementById('btn-enable-push');
-            const result=await runOnce('enable-push',[{el:btn,label:'開啟中…'}],()=>enablePush());
-            if(result.skipped)return;
-            alert(result.value.message);
-            renderPushStatus();
-        }
-        async function handlePublish(){
-            if(!isAdmin())return;
-            const btn=document.getElementById('btn-publish');
-            const title=document.getElementById('publish-title').value;
-            const body=document.getElementById('publish-body').value;
-            const result=await runOnce('publish-notification',[{el:btn,label:'發布中…'}],()=>publishNotification(title,body));
-            if(result.skipped)return;
-            alert(result.value.message);
-            if(result.value.ok){
-                document.getElementById('publish-title').value='';
-                document.getElementById('publish-body').value='';
-            }
-        }
         // 進行中旅程由管理者訂定：寫入 Firestore app_trips/__settings，所有裝置開啟時以雲端為準
         async function saveCloudCurrentTrip(id){
             if(!db)return false;
@@ -651,9 +608,6 @@
             document.getElementById('btn-admin-login')?.addEventListener('click',window.openAdminLogin);
             document.getElementById('btn-admin-logout')?.addEventListener('click',window.handleAdminLogout);
             document.getElementById('admin-login-form')?.addEventListener('submit',handleAdminLoginSubmit);
-            renderPushStatus();
-            document.getElementById('btn-enable-push')?.addEventListener('click',handleEnablePush);
-            document.getElementById('btn-publish')?.addEventListener('click',handlePublish);
             document.getElementById('btn-add-trip')?.addEventListener('click',window.openTripModal);
             document.getElementById('trip-form')?.addEventListener('submit',handleAddTrip);
             document.getElementById('delete-trip-form')?.addEventListener('submit',handleDeleteTripSubmit);
