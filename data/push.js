@@ -3,7 +3,7 @@
 // 每台裝置點「開啟通知」後，向 FCM 註冊並把 token 存進 Firestore push_tokens；
 // 管理者發布時寫入 notifications collection，由 Cloud Function 群發（見 functions/）。
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getFirestore, doc, setDoc, collection, addDoc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+import { getFirestore, doc, setDoc, collection, addDoc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { getMessaging, getToken, isSupported } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-messaging.js';
 import { firebaseConfig } from '../firebase-config.js';
 
@@ -95,6 +95,8 @@ export async function publishNotification(title, body, links) {
         await addDoc(collection(db, 'notifications'), {
             title: t,
             body: b,
+            // Firestore TTL：30 天後自動刪除（後台需對 notifications 的 expireAt 啟用 TTL）
+            expireAt: Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000),
             ...(cleanLinks.length ? { links: cleanLinks } : {}),
             createdAt: Date.now(),
         });
