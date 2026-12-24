@@ -421,6 +421,9 @@ function fetchHotels() {
 let notifications = [];
 let notificationsLoaded = false;
 let notificationsError = false;
+// 本次開啟通知中心時的新通知門檻：開啟當下先記住舊的 lastRead，
+// 本次檢視期間晚於門檻的通知保持醒目樣式，關閉後下次開啟才變舊通知。
+let highlightAfter = null;
 const LAST_READ_KEY = 'notificationsLastReadAt';
 function lastReadAt() {
     try { return Number(localStorage.getItem(LAST_READ_KEY) || 0) || 0; } catch (e) { return 0; }
@@ -466,14 +469,18 @@ function renderNotificationList() {
         list.innerHTML = '<p class="text-slate-400 font-bold text-center py-8">目前還沒有通知</p>';
         return;
     }
-    list.innerHTML = notifications.map(n => `
-        <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm">
+    const threshold = highlightAfter !== null ? highlightAfter : lastReadAt();
+    list.innerHTML = notifications.map(n => {
+        const isNew = notificationTime(n) > threshold;
+        return `
+        <div class="${isNew ? 'bg-red-50 border-2 border-red-300' : 'bg-white border border-slate-100'} rounded-3xl p-4 shadow-sm">
             <div class="flex items-start justify-between gap-3">
-                <div class="font-black text-slate-800 break-words min-w-0">${esc(n.title || '')}</div>
-                <div class="text-xs text-slate-400 font-bold shrink-0 pt-0.5">${esc(formatNotificationTime(notificationTime(n)))}</div>
+                <div class="font-black ${isNew ? 'text-slate-900' : 'text-slate-500'} break-words min-w-0">${isNew ? '<span class="inline-block align-middle bg-red-500 text-white text-[11px] font-black px-2 py-0.5 rounded-full mr-1.5">新</span>' : ''}${esc(n.title || '')}</div>
+                <div class="text-xs ${isNew ? 'text-red-500' : 'text-slate-400'} font-bold shrink-0 pt-0.5">${esc(formatNotificationTime(notificationTime(n)))}</div>
             </div>
-            <p class="text-slate-600 font-bold mt-1 whitespace-pre-wrap break-words">${esc(n.body || '')}</p>
-        </div>`).join('');
+            <p class="${isNew ? 'text-slate-700' : 'text-slate-400'} font-bold mt-1 whitespace-pre-wrap break-words">${esc(n.body || '')}</p>
+        </div>`;
+    }).join('');
 }
 function fetchNotifications() {
     if (!db) { notificationsError = true; renderNotificationList(); return; }
@@ -536,6 +543,9 @@ async function handlePublish() {
     }
 }
 window.openNotificationCenter = () => {
+    // 先記住開啟前的 lastRead 當新通知門檻，再標記已讀歸零 badge；
+    // 本次檢視期間新通知保持醒目，關閉後才變舊樣式
+    highlightAfter = lastReadAt();
     renderPushStatus();
     const toggle = document.getElementById('btn-toggle-publish');
     if (toggle) {
@@ -547,7 +557,11 @@ window.openNotificationCenter = () => {
     document.getElementById('notification-modal').classList.remove('hidden');
     markNotificationsRead();
 };
-window.closeNotificationCenter = () => document.getElementById('notification-modal').classList.add('hidden');
+window.closeNotificationCenter = () => {
+    document.getElementById('notification-modal').classList.add('hidden');
+    highlightAfter = null;
+    renderNotificationList();
+};
 window.togglePublishBox = () => {
     if (!isAdmin()) return;
     document.getElementById('admin-publish-box')?.classList.toggle('hidden');
