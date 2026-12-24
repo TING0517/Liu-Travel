@@ -33,10 +33,9 @@ exports.sendAdminNotification = onDocumentCreated(
       const batch = tokens.slice(i, i + 500);
       const result = await getMessaging().sendEachForMulticast({
         tokens: batch,
-        notification: { title, body },
+        // 只送 data，由 firebase-messaging-sw.js 統一顯示，避免自動顯示+手動顯示重複兩則
         data: { title, body, url: './index.html' },
         webpush: {
-          notification: { icon: './icon.png', badge: './icon.png' },
           fcmOptions: { link: './index.html' },
         },
       });
