@@ -68,7 +68,7 @@ export async function enablePush() {
         return { ok: true, message: pushStateText('granted') };
     } catch (err) {
         console.error(err);
-        return { ok: false, message: '開啟通知失敗，請確認網路後再試一次。' };
+        return { ok: false, message: '開啟通知失敗：' + (err && (err.code || err.message) || err) };
     }
 }
 
@@ -87,6 +87,6 @@ export async function publishNotification(title, body) {
         return { ok: true, message: '通知已發布，Cloud Function 會群發到所有已開啟通知的裝置。' };
     } catch (err) {
         console.error(err);
-        return { ok: false, message: '發布失敗，請確認網路與 Firestore 規則後再試。' };
+        return { ok: false, message: '發布失敗：' + (err && (err.code || err.message) || err) };
     }
 }
