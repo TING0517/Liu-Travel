@@ -30,7 +30,7 @@ export function pushStateText(state) {
         case 'unsupported': return '這台裝置或瀏覽器不支援推播通知（iPhone 請從桌面圖示開啟，iOS 16.4 以上）。';
         case 'unconfigured': return '推播尚未設定完成（缺 VAPID 金鑰），設定後就能開啟通知。';
         case 'denied': return '通知已被封鎖，請到手機設定裡允許這個 App 的通知後再試。';
-        case 'granted': return '通知已開啟，管理者發布消息時這台手機會收到。';
+        case 'granted': return localStorage.getItem('pushToken') ? '通知已開啟，管理者發布消息時這台手機會收到。' : '已允許通知，請點「開啟通知」完成註冊。';
         default: return '點「開啟通知」並允許，管理者發布消息時這台手機就會收到。';
     }
 }
