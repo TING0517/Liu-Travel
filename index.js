@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, orderBy, limit, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay, mergeHotelEntries } from './data/config.js';
+import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay, mergeHotelEntries, normalizeImportant, importantForDate } from './data/config.js';
 import { runOnce, isBusy, newDocId } from './data/busy.js';
 import { pushState, pushStateText, enablePush, publishNotification } from './data/push.js';
 
@@ -27,6 +27,20 @@ function defaultHotels() {
 function currentHotels() { return hotelEntries !== null ? hotelEntries : defaultHotels(); }
 function cacheHotels(entries) {
     try { localStorage.setItem(`hotels_${tripId}`, JSON.stringify(entries)); } catch (e) { /* 忽略 */ }
+}
+// 重要資訊：管理者在歷史頁發布，存 app_trips/__important_<tripId>，指定日期主頁醒目顯示
+let importantEntries = null; // null=尚未讀到雲端，先用快取
+function currentImportant() {
+    if (importantEntries !== null) return importantEntries;
+    try {
+        const cache = JSON.parse(localStorage.getItem(`important_${getCurrentTripId()}`) || 'null');
+        if (Array.isArray(cache)) return normalizeImportant(cache);
+    } catch (e) { /* 忽略 */ }
+    return [];
+}
+function dateStrOfDay(day) {
+    const d = dateOfDay(day);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 let pendingItineraryId = null; // 新增行程固定文件 ID，失敗重試不重複新增
 const tripId = getCurrentTripId();
@@ -256,8 +270,34 @@ function renderHotel() {
         box.classList.toggle('flex', !!entry);
     }
     if (addBtn) addBtn.classList.toggle('hidden', !!entry || !isAdmin());
+    const editBtn = document.getElementById('btn-edit-hotel');
+    if (editBtn) editBtn.classList.toggle('hidden', !isAdmin());
     const hotelEl = document.getElementById('hotel-name');
     if (entry && hotelEl) { hotelEl.innerText = entry.name; fitHotelName(hotelEl); }
+}
+// 重要資訊：顯示在日期列與行程表之間，當天多則依序排列，紅框醒目；沒有就不顯示
+function renderImportant() {
+    const section = document.getElementById('important-section');
+    if (!section) return;
+    const importants = importantForDate(currentImportant(), dateStrOfDay(currentDay));
+    section.classList.toggle('hidden', importants.length === 0);
+    section.innerHTML = importants.map(info => `
+        <div class="bg-white border-[3px] border-red-500 rounded-3xl px-4 py-3 mb-3 shadow-lg">
+            <div class="flex items-center gap-2 mb-1">
+                <span class="bg-red-500 text-white text-xs font-black px-2.5 py-1 rounded-full shrink-0"><i class="fas fa-triangle-exclamation mr-1"></i>重要</span>
+                <span class="font-black text-slate-900 text-lg leading-snug break-words min-w-0">${esc(info.title)}</span>
+            </div>
+            ${info.body ? `<p class="text-slate-700 font-bold whitespace-pre-wrap break-words leading-relaxed">${esc(info.body)}</p>` : ''}
+        </div>`).join('');
+}
+// 讀雲端重要資訊：文件存在以它為準（空陣列＝已全刪），快取供離線/先顯示
+function fetchImportant() {
+    if (!db) return;
+    onSnapshot(doc(db, 'app_trips', `__important_${tripId}`), (snap) => {
+        importantEntries = snap.exists() ? normalizeImportant(snap.data().entries) : [];
+        try { localStorage.setItem(`important_${tripId}`, JSON.stringify(importantEntries)); } catch (e) { /* 忽略 */ }
+        renderImportant();
+    }, (err) => console.error("Fetch important failed", err));
 }
 
 function renderItinerary() {
@@ -268,6 +308,7 @@ function renderItinerary() {
         .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
     renderHotel();
+    renderImportant();
 
     if (dayItems.length === 0) {
         container.innerHTML = `
@@ -672,11 +713,10 @@ window.addEventListener('load', () => {
     switchDay(day);
     const addBtn=document.getElementById('btn-add-event'); if(addBtn){addBtn.classList.toggle('hidden',!isAdmin()); addBtn.addEventListener('click', () => window.openItineraryModal());}
     document.getElementById('itinerary-form')?.addEventListener('submit', handleItinerarySubmit);
-    const hotelBtn = document.getElementById('btn-edit-hotel');
-    if (hotelBtn) hotelBtn.classList.toggle('hidden', !isAdmin());
     document.getElementById('hotel-form')?.addEventListener('submit', handleHotelSubmit);
     renderHotel();
     fetchHotels();
+    fetchImportant();
     fetchItinerary();
     fetchNotifications();
     document.getElementById('btn-enable-push')?.addEventListener('click', handleEnablePush);

@@ -232,6 +232,25 @@ export function hotelForDay(hotels, day) {
     return normalizeHotels(hotels).find(h => day >= h.startDay && day <= h.endDay) || null;
 }
 // 把 name 套用到 startDay–endDay：既有設定與範圍重疊的部分被切掉（跨界的保留界外段）
+// ===== 重要資訊（管理者發布，指定日期主頁醒目顯示）=====
+// 存 Firestore app_trips/__important_<tripId>（docType:'important'），沿用 app_trips
+// 已開放規則免新增規則；entries: [{ id, date:'YYYY-MM-DD', title, body, updatedAt }]
+export function normalizeImportant(list) {
+    if (!Array.isArray(list)) return [];
+    return list
+        .filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) && String(x.title || '').trim())
+        .map(x => ({
+            id: String(x.id || ''),
+            date: String(x.date),
+            title: String(x.title).trim(),
+            body: String(x.body || '').trim(),
+            updatedAt: Number(x.updatedAt) || 0,
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt);
+}
+export function importantForDate(list, dateStr) {
+    return normalizeImportant(list).filter(x => x.date === dateStr);
+}
 export function mergeHotelEntries(hotels, name, startDay, endDay) {
     const kept = [];
     normalizeHotels(hotels).forEach(h => {
@@ -253,8 +272,8 @@ export function mergeHotelEntries(hotels, name, startDay, endDay) {
 export function mergeTripSync({ local = [], cloud = [], localDeleted = {}, syncedIds = [], builtinIds = [], now = Date.now() } = {}) {
     const builtin = new Set(builtinIds);
     const cloudLive = new Map(), cloudTomb = new Map();
-    cloud.filter(t => t && t.id && t.docType !== 'settings' && t.docType !== 'hotels' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_')).forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
-    const localMap = new Map(local.filter(t => t && t.id && !t.deleted && t.docType !== 'settings' && t.docType !== 'hotels' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_')).map(t => [t.id, t]));
+    cloud.filter(t => t && t.id && t.docType !== 'settings' && t.docType !== 'hotels' && t.docType !== 'important' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_') && !String(t.id).startsWith('__important_')).forEach(t => (t.deleted ? cloudTomb : cloudLive).set(t.id, t));
+    const localMap = new Map(local.filter(t => t && t.id && !t.deleted && t.docType !== 'settings' && t.docType !== 'hotels' && t.docType !== 'important' && t.id !== '__settings' && !String(t.id).startsWith('__hotels_') && !String(t.id).startsWith('__important_')).map(t => [t.id, t]));
     const deletedMap = { ...localDeleted };
     const merged = [], removedIds = [], pushTombstones = [];
     const ids = new Set([...localMap.keys(), ...cloudLive.keys(), ...cloudTomb.keys(), ...Object.keys(deletedMap)]);

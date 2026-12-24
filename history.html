@@ -139,10 +139,15 @@
 
     <!-- Trip List Content -->
     <main class="px-6 pt-2">
-        <!-- 新增旅程（置於頂部，旅程清單上方） -->
-        <button id="btn-add-trip" class="hidden btn-theme-primary w-full text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all mb-6">
-            <i class="fas fa-plus mr-1"></i> 新增旅程
-        </button>
+        <!-- 新增旅程＋重要資訊（管理者，置於頂部旅程清單上方） -->
+        <div id="admin-actions" class="hidden gap-3 mb-6">
+            <button id="btn-add-trip" class="btn-theme-primary flex-1 text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all">
+                <i class="fas fa-plus mr-1"></i> 新增旅程
+            </button>
+            <button id="btn-important" class="flex-1 bg-red-500 text-white font-black py-4 rounded-3xl shadow-lg active:scale-95 transition-all">
+                <i class="fas fa-triangle-exclamation mr-1"></i> 重要資訊
+            </button>
+        </div>
         <div id="trips-container" class="space-y-6">
             <!-- Trips will be injected here -->
         </div>
@@ -196,6 +201,37 @@
     </div>
 
 
+    <!-- 重要資訊（管理者）：指定日期顯示在主頁住宿區塊，紅框醒目 -->
+    <div id="important-modal" class="fixed inset-0 z-[1100] hidden">
+        <div class="absolute inset-0 modal-backdrop" onclick="closeImportantModal()"></div>
+        <div class="modal-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6">
+            <div class="flex justify-between items-center mb-1">
+                <h3 class="text-xl font-black"><i class="fas fa-triangle-exclamation text-red-500 mr-1"></i>重要資訊</h3>
+                <button onclick="closeImportantModal()" class="text-slate-300 hover:text-slate-500 w-11 h-11 flex items-center justify-center" aria-label="關閉"><i class="fas fa-times-circle text-2xl"></i></button>
+            </div>
+            <p id="important-trip-label" class="text-slate-500 font-bold mb-4"></p>
+            <form id="important-form" class="space-y-3">
+                <input type="hidden" id="important-id">
+                <label class="text-sm font-bold text-slate-500 block">日期
+                    <select id="important-date" class="form-input mt-1"></select>
+                </label>
+                <label class="text-sm font-bold text-slate-500 block">標題
+                    <input id="important-title" class="form-input mt-1" placeholder="例如：明天提早集合" required>
+                </label>
+                <label class="text-sm font-bold text-slate-500 block">內文
+                    <textarea id="important-body" class="form-input mt-1" rows="3" placeholder="重要事項內容"></textarea>
+                </label>
+                <div class="modal-actions flex gap-3 pt-1">
+                    <button type="button" id="important-reset-btn" onclick="resetImportantForm()" class="hidden flex-1 bg-slate-100 font-black py-3 rounded-2xl">取消編輯</button>
+                    <button type="submit" id="important-submit-btn" class="flex-1 bg-red-500 text-white font-black py-3 rounded-2xl">新增重要資訊</button>
+                </div>
+            </form>
+            <div id="important-list" class="space-y-3 mt-5 pb-2">
+                <p class="text-slate-400 font-bold text-center py-4">載入中…</p>
+            </div>
+        </div>
+    </div>
+
     <!-- 管理者登入密碼確認 -->
     <div id="admin-login-modal" class="fixed inset-0 z-[1200] hidden">
         <div class="absolute inset-0 modal-backdrop" onclick="closeAdminLogin()"></div>
@@ -241,11 +277,11 @@
 
     <!-- Scripts -->
     <script type="module">
-        import { trips, setCurrentTripId, getCurrentTripId, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync, isAdmin, setAdmin, verifyAdminPassword, parseWeatherCityNames, ADMIN_PASSWORD_HASH } from './data/config.js';
+        import { trips, setCurrentTripId, getCurrentTripId, findTrip, getAllTrips, getCustomTrips, saveCustomTrips, resolveTheme, resolveCountry, mergeTripSync, isAdmin, setAdmin, verifyAdminPassword, parseWeatherCityNames, normalizeImportant, ADMIN_PASSWORD_HASH } from './data/config.js';
         import { applyTheme } from './data/theme-manager.js';
-        import { runOnce, isBusy } from './data/busy.js';
+        import { runOnce, isBusy, newDocId } from './data/busy.js';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-        import { getFirestore, collection, doc, setDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
         import { firebaseConfig } from './firebase-config.js';
 
         let db;
@@ -326,7 +362,8 @@
         };
 
         function renderAdminUI(){
-            document.getElementById('btn-add-trip')?.classList.toggle('hidden',!isAdmin());
+            const actions=document.getElementById('admin-actions');
+            if(actions){actions.classList.toggle('hidden',!isAdmin());actions.classList.toggle('flex',isAdmin());}
             document.getElementById('btn-admin-login')?.classList.toggle('hidden',isAdmin());
             document.getElementById('btn-admin-logout')?.classList.toggle('hidden',!isAdmin());
         }
@@ -603,12 +640,142 @@
             }
         }
 
+        // ===== 重要資訊（管理者）=====
+        // 存 app_trips/__important_<進行中旅程id>，免新增 Firestore 規則；
+        // 指定日期在主頁住宿區塊紅框醒目顯示，與住宿輪播。
+        let importantEntries=[];
+        let pendingImportantId=null;
+        function importantTrip(){return findTrip(getCurrentTripId());}
+        function importantDayOptions(){
+            const t=importantTrip();
+            const start=new Date(t.startDate+'T00:00:00'),end=new Date(t.endDate+'T00:00:00');
+            const days=Math.max(1,Math.floor((end-start)/86400000)+1);
+            return Array.from({length:days},(_,i)=>{
+                const d=new Date(start);d.setDate(d.getDate()+i);
+                const value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                return {value,label:`Day${i+1}（${d.getMonth()+1}/${d.getDate()}）`};
+            });
+        }
+        function renderImportantList(){
+            const list=document.getElementById('important-list');
+            if(!list)return;
+            if(!importantEntries.length){
+                list.innerHTML='<p class="text-slate-400 font-bold text-center py-4">還沒有重要資訊，在上方新增第一則。</p>';
+                return;
+            }
+            const labels=Object.fromEntries(importantDayOptions().map(o=>[o.value,o.label]));
+            list.innerHTML=importantEntries.map(x=>`
+                <div class="bg-red-50 border-2 border-red-300 rounded-3xl p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="bg-red-500 text-white text-[11px] font-black px-2 py-0.5 rounded-full mr-1">重要</span>
+                            <span class="text-red-500 text-xs font-black">${esc(labels[x.date]||x.date)}</span>
+                            <div class="font-black text-slate-900 break-words mt-1">${esc(x.title)}</div>
+                            ${x.body?`<p class="text-slate-600 font-bold whitespace-pre-wrap break-words mt-0.5">${esc(x.body)}</p>`:''}
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button type="button" onclick="editImportant('${esc(x.id)}')" aria-label="修改" class="w-10 h-10 rounded-2xl bg-white border border-red-200 text-slate-500 active:scale-95 transition-all"><i class="fas fa-pen text-sm"></i></button>
+                            <button type="button" onclick="deleteImportant('${esc(x.id)}',this)" aria-label="刪除" class="w-10 h-10 rounded-2xl bg-white border border-red-200 text-red-500 active:scale-95 transition-all"><i class="fas fa-trash-alt text-sm"></i></button>
+                        </div>
+                    </div>
+                </div>`).join('');
+        }
+        window.resetImportantForm=()=>{
+            document.getElementById('important-form').reset();
+            document.getElementById('important-id').value='';
+            pendingImportantId=null;
+            document.getElementById('important-submit-btn').innerText='新增重要資訊';
+            document.getElementById('important-reset-btn').classList.add('hidden');
+        };
+        window.openImportantModal=async()=>{
+            if(!isAdmin())return;
+            const t=importantTrip();
+            document.getElementById('important-trip-label').innerText=`${t.name}：在選定日期顯示於主頁住宿區塊，紅框醒目提示。`;
+            document.getElementById('important-date').innerHTML=importantDayOptions().map(o=>`<option value="${o.value}">${o.label}</option>`).join('');
+            window.resetImportantForm();
+            document.getElementById('important-modal').classList.remove('hidden');
+            try{
+                const cache=JSON.parse(localStorage.getItem(`important_${t.id}`)||'null');
+                if(Array.isArray(cache)){importantEntries=normalizeImportant(cache);renderImportantList();}
+            }catch(e){}
+            if(!db){renderImportantList();return;}
+            try{
+                const snap=await getDoc(doc(db,'app_trips',`__important_${t.id}`));
+                importantEntries=snap.exists()?normalizeImportant(snap.data().entries):[];
+                try{localStorage.setItem(`important_${t.id}`,JSON.stringify(importantEntries));}catch(e){}
+            }catch(err){console.error('重要資訊讀取失敗',err);alert('重要資訊讀取失敗，請檢查網路或 Firebase 規則。');}
+            renderImportantList();
+        };
+        window.closeImportantModal=()=>{if(isBusy('important-save'))return;document.getElementById('important-modal').classList.add('hidden');};
+        window.editImportant=(id)=>{
+            if(!isAdmin())return;
+            const x=importantEntries.find(e=>e.id===id);
+            if(!x)return;
+            document.getElementById('important-id').value=x.id;
+            const dateSel=document.getElementById('important-date');
+            if(![...dateSel.options].some(o=>o.value===x.date)){
+                const opt=document.createElement('option');opt.value=x.date;opt.textContent=x.date;dateSel.appendChild(opt);
+            }
+            dateSel.value=x.date;
+            document.getElementById('important-title').value=x.title;
+            document.getElementById('important-body').value=x.body;
+            document.getElementById('important-submit-btn').innerText='儲存修改';
+            document.getElementById('important-reset-btn').classList.remove('hidden');
+            document.getElementById('important-title').focus();
+        };
+        async function saveImportantEntries(entries,controls){
+            const t=importantTrip();
+            return await runOnce('important-save',controls,async()=>{
+                try{
+                    if(!db)throw new Error('no db');
+                    await setDoc(doc(db,'app_trips',`__important_${t.id}`),
+                        {docType:'important',tripId:t.id,entries,updatedAt:Date.now()});
+                    importantEntries=entries;
+                    try{localStorage.setItem(`important_${t.id}`,JSON.stringify(entries));}catch(e){}
+                    renderImportantList();
+                    return true;
+                }catch(err){console.error('重要資訊儲存失敗',err);alert('儲存失敗，請檢查網路或 Firebase 規則，再試一次。');return false;}
+            });
+        }
+        async function handleImportantSubmit(e){
+            e.preventDefault();
+            if(!isAdmin()||isBusy('important-save'))return;
+            const id=document.getElementById('important-id').value;
+            const entry={
+                id:id||pendingImportantId||newDocId('important'),
+                date:document.getElementById('important-date').value,
+                title:document.getElementById('important-title').value.trim(),
+                body:document.getElementById('important-body').value.trim(),
+                updatedAt:Date.now(),
+            };
+            if(!entry.date||!entry.title)return;
+            if(!id)pendingImportantId=entry.id;
+            const entries=normalizeImportant(id
+                ? importantEntries.map(x=>x.id===id?entry:x)
+                : [...importantEntries.filter(x=>x.id!==entry.id),entry]);
+            const result=await saveImportantEntries(entries,[
+                {el:document.getElementById('important-submit-btn'),label:'儲存中…'},
+                {el:document.getElementById('important-reset-btn')},
+            ]);
+            if(!result.skipped&&result.value)window.resetImportantForm();
+        }
+        window.deleteImportant=async(id,btn)=>{
+            if(!isAdmin()||isBusy('important-save'))return;
+            const x=importantEntries.find(e=>e.id===id);
+            if(!x||!confirm(`確定要刪除重要資訊「${x.title}」嗎？`))return;
+            const result=await saveImportantEntries(importantEntries.filter(e=>e.id!==id),
+                [{el:btn,label:'…'}]);
+            if(!result.skipped&&result.value&&document.getElementById('important-id').value===id)window.resetImportantForm();
+        };
+
         window.onload=()=>{
             renderNav();renderAdminUI();renderTrips();hideLoading();
             document.getElementById('btn-admin-login')?.addEventListener('click',window.openAdminLogin);
             document.getElementById('btn-admin-logout')?.addEventListener('click',window.handleAdminLogout);
             document.getElementById('admin-login-form')?.addEventListener('submit',handleAdminLoginSubmit);
             document.getElementById('btn-add-trip')?.addEventListener('click',window.openTripModal);
+            document.getElementById('btn-important')?.addEventListener('click',window.openImportantModal);
+            document.getElementById('important-form')?.addEventListener('submit',handleImportantSubmit);
             document.getElementById('trip-form')?.addEventListener('submit',handleAddTrip);
             document.getElementById('delete-trip-form')?.addEventListener('submit',handleDeleteTripSubmit);
             syncTripsFromCloud();
