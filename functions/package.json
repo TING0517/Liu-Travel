@@ -1,1 +1,1 @@
-{"dependencies":{"firebase-admin":"^12.6.0","firebase-functions":"^5.1.0"},"description":"Liu Family 旅行管理者推播通知後端","engines":{"node":"20"},"main":"index.js","name":"liu-travel-functions","private":true}
+{"dependencies":{"firebase-admin":"^12.6.0","firebase-functions":"^5.1.0"},"description":"Liu Family 旅行管理者推播通知後端","engines":{"node":"22"},"main":"index.js","name":"liu-travel-functions","private":true}
