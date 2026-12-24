@@ -450,6 +450,41 @@ function markNotificationsRead() {
     try { localStorage.setItem(LAST_READ_KEY, String(Math.max(latest, lastReadAt()))); } catch (e) { /* 忽略 */ }
     renderNotificationBadge();
 }
+// 連結預覽卡（像 LINE）：縮圖、標題、描述、網域，點卡片開連結，不顯示裸網址。
+// 預覽由 Cloud Function 抓 og 資訊回寫 linkPreviews；還沒抓到/抓不到時 fallback 網域卡片。
+function linkDomain(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
+}
+function safeHttpUrl(url) {
+    try {
+        const u = new URL(String(url || ''));
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+    } catch (e) { return ''; }
+}
+function renderLinkPreviews(n) {
+    const links = Array.isArray(n.links) ? n.links : [];
+    if (!links.length) return '';
+    const previews = Array.isArray(n.linkPreviews) ? n.linkPreviews : [];
+    const cards = links.map(link => {
+        const href = safeHttpUrl(link);
+        if (!href) return '';
+        const p = previews.find(x => x && x.url === link) || {};
+        const domain = p.domain || linkDomain(href);
+        const title = p.title || domain;
+        const description = p.description || '';
+        const image = safeHttpUrl(p.image || '');
+        return `
+            <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="flex items-stretch gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-3 mt-2 active:scale-[0.99] transition-all">
+                <span class="flex-1 min-w-0">
+                    <span class="block font-black text-slate-800 text-sm leading-snug line-clamp-2 break-words">${esc(title)}</span>
+                    ${description ? `<span class="block text-slate-500 text-xs font-bold leading-snug line-clamp-2 break-words mt-1">${esc(description)}</span>` : ''}
+                    <span class="block text-slate-400 text-[11px] font-bold mt-1.5"><i class="fas fa-link mr-1"></i>${esc(domain)}</span>
+                </span>
+                ${image ? `<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-[72px] h-[72px] rounded-xl object-cover shrink-0 bg-slate-200">` : ''}
+            </a>`;
+    }).join('');
+    return cards ? `<div>${cards}</div>` : '';
+}
 function formatNotificationTime(ms) {
     if (!ms) return '';
     return new Date(ms).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -479,6 +514,7 @@ function renderNotificationList() {
                 <div class="text-xs ${isNew ? 'text-red-500' : 'text-slate-400'} font-bold shrink-0 pt-0.5">${esc(formatNotificationTime(notificationTime(n)))}</div>
             </div>
             <p class="${isNew ? 'text-slate-700' : 'text-slate-400'} font-bold mt-1 whitespace-pre-wrap break-words">${esc(n.body || '')}</p>
+            ${renderLinkPreviews(n)}
         </div>`;
     }).join('');
 }
@@ -529,17 +565,71 @@ async function handleEnablePush() {
     alert(result.value.message);
     renderPushStatus();
 }
+// 發布範本：點選帶入標題/內容，管理者再微調（X 處改成實際時間等）
+const PUBLISH_TEMPLATES = [
+    { name: '行程更新', title: '行程更新', body: '行程表有異動，請打開 App 查看最新行程。' },
+    { name: '集合出發', title: '集合通知', body: '請大家 X 分鐘後在大廳集合，記得帶護照和房卡。' },
+    { name: '出門提醒', title: '準備出門', body: '明天 X 點出發，請提前起床吃早餐，X 點大廳集合。' },
+    { name: '行程異動', title: '行程異動', body: '原定行程有變動，改為……，詳細見行程頁。' },
+    { name: '餐廳訂位', title: '今晚用餐', body: '今晚 X 點在餐廳用餐，請準時到場。' },
+    { name: '天氣提醒', title: '天氣提醒', body: '明天氣溫約 X 度，可能下雨，請帶外套和雨具。' },
+    { name: '自由活動結束', title: '集合時間', body: '自由活動到 X 點，請回到集合點，不要遲到。' },
+    { name: '退房提醒', title: '退房提醒', body: '明天 X 點退房，請檢查行李，房卡記得歸還。' },
+    { name: '高鐵/交通', title: '搭車提醒', body: '請準備好證件，X 點前往車站，車次資訊見行程頁。' },
+];
+function renderPublishTemplates() {
+    const box = document.getElementById('publish-templates');
+    if (!box || box.childElementCount) return;
+    PUBLISH_TEMPLATES.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = t.name;
+        btn.className = 'text-sm font-black text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full active:scale-95 transition-all';
+        btn.addEventListener('click', () => {
+            document.getElementById('publish-title').value = t.title;
+            document.getElementById('publish-body').value = t.body;
+        });
+        box.appendChild(btn);
+    });
+}
+// 附帶連結欄位：可新增多個、可刪除，空白欄位發布時忽略
+function addPublishLinkField(value) {
+    const box = document.getElementById('publish-links');
+    if (!box) return;
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    const input = document.createElement('input');
+    input.type = 'url';
+    input.inputMode = 'url';
+    input.placeholder = 'https://…';
+    input.className = 'form-input publish-link-input flex-1 min-w-0';
+    if (value) input.value = value;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.setAttribute('aria-label', '刪除連結');
+    del.className = 'shrink-0 w-11 h-11 rounded-2xl bg-white border border-slate-200 text-slate-400 active:scale-95 transition-all';
+    del.innerHTML = '<i class="fas fa-trash-alt"></i>';
+    del.addEventListener('click', () => row.remove());
+    row.append(input, del);
+    box.appendChild(row);
+}
+function collectPublishLinks() {
+    return [...document.querySelectorAll('.publish-link-input')].map(i => i.value.trim()).filter(Boolean);
+}
 async function handlePublish() {
     if (!isAdmin()) return;
     const btn = document.getElementById('btn-publish');
     const title = document.getElementById('publish-title').value;
     const body = document.getElementById('publish-body').value;
-    const result = await runOnce('publish-notification', [{ el: btn, label: '發布中…' }], () => publishNotification(title, body));
+    const links = collectPublishLinks();
+    const result = await runOnce('publish-notification', [{ el: btn, label: '發布中…' }], () => publishNotification(title, body, links));
     if (result.skipped) return;
     alert(result.value.message);
     if (result.value.ok) {
         document.getElementById('publish-title').value = '';
         document.getElementById('publish-body').value = '';
+        document.getElementById('publish-links').innerHTML = '';
+        addPublishLinkField();
     }
 }
 window.openNotificationCenter = () => {
@@ -564,6 +654,8 @@ window.closeNotificationCenter = () => {
 };
 window.togglePublishBox = () => {
     if (!isAdmin()) return;
+    renderPublishTemplates();
+    if (!document.querySelector('.publish-link-input')) addPublishLinkField();
     document.getElementById('admin-publish-box')?.classList.toggle('hidden');
 };
 
@@ -589,4 +681,5 @@ window.addEventListener('load', () => {
     fetchNotifications();
     document.getElementById('btn-enable-push')?.addEventListener('click', handleEnablePush);
     document.getElementById('btn-publish')?.addEventListener('click', handlePublish);
+    document.getElementById('btn-add-publish-link')?.addEventListener('click', () => addPublishLinkField());
 });

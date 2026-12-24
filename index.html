@@ -273,8 +273,17 @@
             <!-- 發布通知（管理者，點上方紙飛機 icon 展開） -->
             <div id="admin-publish-box" class="hidden bg-slate-50 border border-slate-100 rounded-3xl p-4 mb-4 space-y-3">
                 <div class="font-black text-slate-700"><i class="fas fa-paper-plane mr-1"></i> 發布通知（管理者）</div>
+                <div>
+                    <div class="text-sm text-slate-500 font-bold mb-2">範本（點選帶入，可再微調）</div>
+                    <div id="publish-templates" class="flex flex-wrap gap-2"></div>
+                </div>
                 <input id="publish-title" class="form-input" placeholder="通知標題">
                 <textarea id="publish-body" class="form-input" rows="3" placeholder="通知內容"></textarea>
+                <div>
+                    <div class="text-sm text-slate-500 font-bold mb-2">附帶連結（選填，可多個）</div>
+                    <div id="publish-links" class="space-y-2"></div>
+                    <button id="btn-add-publish-link" type="button" class="mt-2 text-sm font-black text-slate-600 bg-white border border-slate-200 px-4 py-2 rounded-2xl active:scale-95 transition-all"><i class="fas fa-link mr-1"></i>新增連結</button>
+                </div>
                 <button id="btn-publish" class="btn-theme-primary w-full text-white font-black py-3 rounded-2xl active:scale-95 transition-all">發布通知</button>
             </div>
             <div id="notification-list" class="space-y-3 pb-2">

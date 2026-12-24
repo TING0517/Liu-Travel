@@ -72,16 +72,30 @@ export async function enablePush() {
     }
 }
 
-// 管理者發布通知：寫入 notifications，Cloud Function 收到新增就群發到全部裝置。
-export async function publishNotification(title, body) {
+// 管理者發布通知：寫入 notifications，Cloud Function 收到新增就群發到全部裝置，
+// 並抓取附帶連結的預覽（og 標題/描述/縮圖）回寫 linkPreviews。
+export async function publishNotification(title, body, links) {
     const t = String(title || '').trim();
     const b = String(body || '').trim();
     if (!t || !b) return { ok: false, message: '標題和內容都要填。' };
+    const cleanLinks = [];
+    for (const raw of (Array.isArray(links) ? links : [])) {
+        const link = String(raw || '').trim();
+        if (!link) continue;
+        let url;
+        try { url = new URL(link); } catch (e) { return { ok: false, message: '連結格式不正確：' + link }; }
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+            return { ok: false, message: '連結只支援 http/https：' + link };
+        }
+        if (!cleanLinks.includes(url.href)) cleanLinks.push(url.href);
+    }
+    if (cleanLinks.length > 10) return { ok: false, message: '連結最多 10 個。' };
     try {
         const { db } = getDb();
         await addDoc(collection(db, 'notifications'), {
             title: t,
             body: b,
+            ...(cleanLinks.length ? { links: cleanLinks } : {}),
             createdAt: Date.now(),
         });
         return { ok: true, message: '通知已發布，Cloud Function 會群發到所有已開啟通知的裝置。' };
