@@ -1,13 +1,14 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, orderBy, limit, updateDoc, setDoc, deleteDoc, doc, Timestamp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { initAppCheck } from './data/appcheck.js';
 import { trips, getCurrentTripId, findTrip, getMapLinks, openMapLink, isAdmin, normalizeHotels, hotelForDay, mergeHotelEntries, normalizeImportant, importantForDate } from './data/config.js';
 import { runOnce, isBusy, newDocId } from './data/busy.js';
 import { pushState, pushStateText, enablePush, publishNotification } from './data/push.js';
 
 let db;
 try {
-    const app = initializeApp(firebaseConfig);
+    const app = initializeApp(firebaseConfig); initAppCheck(app);
     db = getFirestore(app);
 } catch (e) {
     console.error("Firebase Initialization Failed", e);

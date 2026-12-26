@@ -1,12 +1,13 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
 import { getFirestore, collection, onSnapshot, query, orderBy, where, getDoc, doc } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { initAppCheck } from './data/appcheck.js';
 import { trips, findTrip } from './data/config.js';
 
 // --- INITIALIZE FIREBASE ---
 let db;
 try {
-    const app = initializeApp(firebaseConfig);
+    const app = initializeApp(firebaseConfig); initAppCheck(app);
     db = getFirestore(app);
 } catch (e) { console.error(e); }
 
