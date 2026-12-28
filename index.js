@@ -486,6 +486,11 @@ function renderNotificationBadge() {
     badge.textContent = count > 99 ? '99+' : String(count);
     badge.classList.toggle('hidden', count === 0);
     badge.classList.toggle('flex', count > 0);
+    const hint = document.getElementById('notification-hint');
+    if (hint) {
+        document.getElementById('notification-hint-count').textContent = String(count);
+        hint.classList.toggle('hidden', count === 0);
+    }
 }
 function markNotificationsRead() {
     const latest = notifications.reduce((max, n) => Math.max(max, notificationTime(n)), 0);
