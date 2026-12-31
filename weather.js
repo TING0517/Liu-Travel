@@ -177,7 +177,7 @@ function renderTabs() {
         return `<button type="button" role="tab" aria-selected="${active}"
             class="weather-tab${active ? ' weather-tab-active' : ''}" style="--city-accent:${city.accent}"
             onclick="selectCity(${i})">
-            <span class="weather-tab-name"><i class="fas fa-location-dot weather-today-pin${i === todayCityIndex ? '' : ' weather-today-pin-hidden'}" ${i === todayCityIndex ? 'title="今日所在" aria-label="今日所在"' : 'aria-hidden="true"'}></i><span>${city.name}</span><i class="fas fa-location-dot weather-today-pin weather-today-pin-hidden" aria-hidden="true"></i></span>
+            <span class="weather-tab-name"><i class="fas fa-location-dot weather-today-pin${i === selectedIndex ? '' : ' weather-today-pin-hidden'}" ${i === selectedIndex ? 'title="目前查看" aria-label="目前查看"' : 'aria-hidden="true"'}></i><span>${city.name}</span><i class="fas fa-location-dot weather-today-pin weather-today-pin-hidden" aria-hidden="true"></i></span>
             <span class="weather-tab-temp"><i class="fas ${icon}"></i> ${temp}</span>
         </button>`;
     }).join('');
